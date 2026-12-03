@@ -10,7 +10,11 @@
 # from the forked pool.  THIS file is now the planner; the old "copied verbatim from the package" text is gone.
 #
 # THE MODEL
-#   peak = a + c1 * rows_chunk * nchan * 8e-9 + c2 * NDegridBand * sum_pad2_flux * 8e-9 + c3 * [SSD] * NPix^2 * 1e-9 + c4 * CF_GB
+#   peak = max(cf_init, solve)      (killMS#70: two setup phases, see below)
+#   solve    = a + c1 * rows_chunk * nchan * 8e-9 + c2 * NB * sum_pad2_flux * 8e-9 + c3 * [SSD] * NPix^2 * 1e-9 + c4 * CF_GB_flux
+#   cf_init  = a + c4 * CF_GB_all + band cube (NChanSols * NPix^2 * 4e-9) + c3 * [SSD] * NPix^2 * 1e-9
+#   NB (planes per flux facet) = the DicoModel's distinct spectral functions (3 for nspline) with PredictBasisGrids on (killMS#70,
+#   the default), else NDegridBand = NChanSols; the band cube joins the solve phase in band mode (alive while the grids are cut).
 #   (max RSS of the kMS.py process, GB; coefficients in memplan-model.json, written by `tools/memplan-fit.py ... --write-model`).
 #   - rows_chunk, nchan: the rows of the largest --TChunk chunk (killMS >= v3.15.15 holds one chunk; before killMS#46 it held
 #     per-chunk index arrays worth ~4x the chunk and a whole-MS weight array, and the model charged the whole MS).  So TChunk IS
@@ -77,7 +81,7 @@ vars:
       name: killms
       # Pin this to whatever the recipe's killMS step uses (tools/check-pins.py).  The plan itself needs only numpy
       # and casacure.
-      version: v3.15.34
+      version: v3.15.35
 
 cabs:
     killms-memory-plan:
@@ -124,6 +128,14 @@ cabs:
                 dtype: File
                 required: false
                 info: the solve's --FacetCentres, when it has one
+            PredictBasisGrids:
+                dtype: bool
+                default: true
+                info: >
+                    killMS's --PredictBasisGrids (killMS#70, default on): the predict keeps NB spectral basis grids per flux facet
+                    (NB = the DicoModel's distinct spectral functions, 3 for the nspline production models) instead of one per degrid
+                    band (NChanSols).  false (or a model with no basis, e.g. SSD, or NB >= NChanSols) plans the per-band grids.  Wire it
+                    to the same value the solve gets
             SSDModel:
                 dtype: bool
                 default: false
@@ -337,18 +349,32 @@ cabs:
                 return int(max(b - a for a, b in zip(row0[:-1], row0[1:])))
 
 
-            def ms_w_fmax(ms, field=None, block=1000000):
+            def ms_w_fmax(ms, field=None, block=1000000, unflagged=False):
                 """(max |w| in metres, top channel frequency in Hz) of an MS: what killMS sizes its W-kernels from (ClassImageSM2 takes wmax =
-                max |w| of the UVW column, all rows; the kernels' support follows the shortest wavelength).  field=None: every row."""
+                max |w| of the UVW column, all rows, unless --wmax is given; the kernels' support follows the shortest wavelength).
+                field=None: every row.  unflagged=True: only the rows that are neither FLAG_ROW nor fully flagged in FLAG -- DDFacet's own
+                rule (ClassVisServer: rowflags = flags.min(axis=1)) and the value the pipeline passes killMS as --wmax (meerkat_imaging#39):
+                rows beyond the stage-0 uv cut stay in the MS, fully flagged, and would otherwise size the kernels for baselines the solve
+                never uses.  The FLAG cube is read in row blocks of at most `block` rows."""
                 from casacure.tables import table
                 t = table(ms, ack=False, readonly=True)
                 try:
                     wmax = 0.0
+                    if unflagged:
+                        nch = int(np.prod(t.getcell("FLAG", 0).shape)) if t.nrows() else 1
+                        block = max(1, min(block, int(2e8 // max(1, nch))))      # ~200 MB of FLAG per read
+                        has_row = "FLAG_ROW" in t.colnames()
                     for r0 in range(0, t.nrows(), block):
                         n = min(block, t.nrows() - r0)
                         w = np.abs(t.getcol("UVW", startrow=r0, nrow=n)[:, 2])
+                        keep = np.ones(n, bool)
+                        if unflagged:
+                            keep &= ~t.getcol("FLAG", startrow=r0, nrow=n).reshape(n, -1).all(axis=1)
+                            if has_row:
+                                keep &= ~t.getcol("FLAG_ROW", startrow=r0, nrow=n).astype(bool)
                         if field is not None:
-                            w = w[t.getcol("FIELD_ID", startrow=r0, nrow=n) == field]
+                            keep &= t.getcol("FIELD_ID", startrow=r0, nrow=n) == field
+                        w = w[keep]
                         if w.size:
                             wmax = max(wmax, float(w.max()))
                 finally:
@@ -623,6 +649,51 @@ cabs:
                 return float(sum(terms.values())), terms
 
 
+            def _dget(d, key, default=None):
+                """d[key] or d[key.encode()]: a DicoModel pickled by Python 2 / an older DDFacet has bytes keys."""
+                if not hasattr(d, "get"):
+                    return default
+                v = d.get(key, d.get(key.encode(), default))
+                return v.decode() if isinstance(v, bytes) else v
+
+
+            def model_basis_nb(model, nchan=None):
+                """NB, the number of spectral basis images killMS's predict keeps per flux facet (killMS#70), from a DicoModel, or None when
+                killMS falls back to one grid per degrid band.  `model`: the DicoModel's path or its loaded dict; `nchan`: the number of
+                degrid bands (NChanSols; None = unknown, then only the "no gain" test is skipped).
+                Mirrors DDFacet's ClassModelMachineMSMF.GiveModelBasis: the distinct spectral functions of the model's ListScales -- per
+                `SpecFunc` for the nspline basis (SpectralBasis kind "nspline"), per distinct float(Alpha) for the alpha basis (the kind a
+                DicoModel written before the basis was stored infers) -- counted in order of first appearance; None when the model has no
+                components or no ListScales, when NB >= nchan (no gain), and for any model that is not an HMP one (SSD has no GiveModelBasis,
+                and killMS#70's PredictBasisGrids has nothing to keep).  PredictBasisGrids = 0 is the caller's: it forces band grids."""
+                if isinstance(model, (str, bytes, os.PathLike)):
+                    import pickle
+                    with open(model, "rb") as fh:
+                        model = pickle.load(fh)
+                typ = _dget(model, "Type")
+                if typ not in ("HMP", "MSMF"):
+                    return None
+                scales = _dget(model, "ListScales")
+                if not scales or "Comp" not in model and b"Comp" not in model:
+                    return None
+                sb = _dget(model, "SpectralBasis")
+                nspline = _dget(sb, "kind") == "nspline"
+                keys = []
+                try:
+                    for sc in scales:
+                        k = _dget(sc, "SpecFunc") if nspline else float(_dget(sc, "Alpha"))
+                        if k is None:
+                            return None
+                        if k not in keys:
+                            keys.append(k)
+                except (TypeError, ValueError):
+                    return None
+                nb = len(keys)
+                if nchan is not None and nb >= int(nchan):
+                    return None
+                return nb
+
+
             def _model_positive_pixels(m, path, freqs=None):
                 """(n, 2) int pixels (x, y) where the model image the kMS predict cuts is > 0 in at least one of `freqs`, and how they were
                 found.  killMS renders the DicoModel at its degrid bands (ClassImageSM2.LoadModel: MM.GiveModelImage(degrid frequencies)),
@@ -709,7 +780,10 @@ cabs:
                 solve where killMS had 46 (research/MEMORY_PLAN_CALIBRATION.md 12.6).  mixing_width: the solve's Facets.MixingWidth (default
                 the DicoModel's GD, else DDFacet's 10); npix: the image size, for the corner cut (default the DicoModel's ModelShape).
                 Without a DicoModel nfac_nz / pad2_nz equal the all-facet values (the safe, high side); so does a model with no pixel
-                components (an SSD dense image)."""
+                components (an SSD dense image).
+                Also nb = model_basis_nb(DicoModel, number of `freqs`) -- the planes per flux facet killMS#70 keeps (None: one per degrid
+                band) -- npix_model (the DicoModel's ModelShape image size, None without one), and pads_nz, the padded sizes of the facets
+                that hold flux (cf_gb_split turns it into the CF bytes of those facets, and pops it)."""
                 import pickle
                 with open(path, "rb") as fh:
                     d = pickle.load(fh)
@@ -719,7 +793,7 @@ cabs:
                 pad = np.array([float(v["NpixFacetPadded"]) for v in fac])
                 ext = np.array([[float(x) for x in v["pixExtent"]] for v in fac if "pixExtent" in v]).reshape(-1, 4)
                 out = dict(nfac=len(fac), pad2=float((pad ** 2).sum()), nfac_nz=len(fac), pad2_nz=float((pad ** 2).sum()), n_comp=None,
-                           n_pos=None, flux_src=None,
+                           n_pos=None, flux_src=None, nb=None, npix_model=None, pads_nz=[int(v) for v in pad],
                            npix_est=float(ext[:, [1, 3]].max()) if len(ext) else None)    # the facets tile the image: its size to ~1 %
                 if not dicomodel:
                     return out
@@ -727,6 +801,8 @@ cabs:
                     m = pickle.load(fh)
                 ncomp = sum(1 for k in m.get("Comp", {}) if isinstance(k, tuple) and len(k) == 2)
                 out["n_comp"] = ncomp
+                out["nb"] = model_basis_nb(m, None if freqs is None else np.size(freqs))
+                out["npix_model"] = int((m.get("ModelShape") or (0, 0, 0, 0))[-1]) or None
                 if ncomp == 0:
                     out["flux_src"] = "no pixel components: every facet counted"
                     return out
@@ -761,7 +837,7 @@ cabs:
                         continue
                     sw = facet_spatial_weight(f, mixing_width, corners)
                     hit[i] = bool(np.any(sw[ij[:, 0], ij[:, 1]] > 0))
-                out.update(nfac_nz=int(hit.sum()), pad2_nz=float((pad[hit] ** 2).sum()))
+                out.update(nfac_nz=int(hit.sum()), pad2_nz=float((pad[hit] ** 2).sum()), pads_nz=[int(v) for v in pad[hit]])
                 return out
 
 
@@ -868,6 +944,16 @@ cabs:
                 return tot
 
 
+            def cf_gb_split(g, pads_all, cell_arcsec, wmax_m, fmax_hz, sup=7, nw=100, overs=11):
+                """Set g["cf_gb"] (the W-kernels of every facet) and g["cf_gb_flux"] (those of the facets that hold model flux, which are all
+                killMS keeps after its early CF release, killMS#70) from dico_facet_stats' g, popping its pads_nz."""
+                pads_nz = g.pop("pads_nz", None)
+                g["cf_gb"] = cf_bytes(pads_all, cell_arcsec, wmax_m, fmax_hz, sup=sup, nw=nw, overs=overs) / 1e9
+                g["cf_gb_flux"] = g["cf_gb"] if pads_nz is None or len(pads_nz) == len(np.atleast_1d(pads_all)) else \
+                    cf_bytes(pads_nz, cell_arcsec, wmax_m, fmax_hz, sup=sup, nw=nw, overs=overs) / 1e9
+                return g
+
+
             def kms_geometry(base_image, nodes, ms, centres=None, dicomodel=None, field=None, dico_out=None, nchan_sols=None):
                 """The facets killMS's predict actually builds, and what they cost: kMS.py takes the base image's parset (<base_image>.parset),
                 sets Facets.CatNodes = --NodesFile and Facets.CatCentres = --FacetCentres (when given), and tessellates afresh -- NOT the
@@ -876,7 +962,8 @@ cabs:
                 Returns dico_facet_stats(...) of that tessellation (flux-bearing facets from the DicoModel, default <base_image>.DicoModel,
                 rendered at the solve's nchan_sols degrid bands -- None: the model's RefFreq -- with the parset's Facets.MixingWidth) plus
                 cf_gb (the W-kernels: cf_bytes over every facet with the parset's [CF] Support / Nw / OverS, the MS's max |w| and top channel),
-                wmax_m, fmax_hz, cell_arcsec and cf (Support, Nw, OverS)."""
+                cf_gb_flux (the same over the facets with flux only: what is left once killMS#70 releases the empty facets' CFs), nb (the
+                DicoModel's spectral basis planes per flux facet, or None: band grids; see model_basis_nb), npix_model, wmax_m, fmax_hz, cell_arcsec and cf (Support, Nw, OverS)."""
                 gd = ddf_gd(base_image + ".parset")
                 gd["Facets"]["CatNodes"] = os.path.abspath(nodes)
                 gd["Facets"]["CatCentres"] = os.path.abspath(centres) if centres not in (None, "", "None") else None
@@ -894,11 +981,11 @@ cabs:
                 finally:
                     if tmp:
                         shutil.rmtree(tmp, ignore_errors=True)
-                wmax, fmax = ms_w_fmax(ms)                      # killMS: max |w| over the whole UVW column (ClassImageSM2)
+                wmax, fmax = ms_w_fmax(ms, unflagged=True)      # killMS --wmax from the pipeline's kms-wmax step: the unflagged rows (#39)
                 cfp = (int(gd["CF"]["Support"]), int(gd["CF"]["Nw"]), int(gd["CF"]["OverS"]))
                 cell = float(gd["Image"]["Cell"])
-                g.update(cf_gb=cf_bytes(pads, cell, wmax, fmax, sup=cfp[0], nw=cfp[1], overs=cfp[2]) / 1e9, wmax_m=wmax, fmax_hz=fmax,
-                         cell_arcsec=cell, cf=list(cfp), source="killMS tessellation (parset + NodesFile + FacetCentres)")
+                cf_gb_split(g, pads, cell, wmax, fmax, sup=cfp[0], nw=cfp[1], overs=cfp[2])
+                g.update(wmax_m=wmax, fmax_hz=fmax, cell_arcsec=cell, cf=list(cfp), source="killMS tessellation (parset + NodesFile + FacetCentres)")
                 return g
 
 
@@ -911,37 +998,82 @@ cabs:
                 return [want] + [t for t in (want / 2, want / 4) if t >= floor - 1e-9]
 
 
-            def kms_peak(model, rows_total, nchan, ssd=False, ndegrid=None, pad2_nz=None, npix=None, rows_chunk=None, cf_gb=None):
-                """Predicted max RSS of kMS.py, GB (1e9 B); flat in NDir and NCPU (phase 1).
+            def kms_peak(model, rows_total, nchan, ssd=False, ndegrid=None, pad2_nz=None, npix=None, rows_chunk=None, cf_gb=None,
+                         cf_gb_flux=None, nb=None, basis=True, cube_npix=None, npol=1, pad2_all=None):
+                """Predicted max RSS of kMS.py, GB (1e9 B); flat in NDir and NCPU.  Returns (peak, terms); terms["phase"] is the phase that
+                binds and terms["phases"] holds every phase's own terms.
+
+                The setup has two phases (killMS#70, part 2), and the peak is the larger of them:
+                  cf_init  a + XW * cf_gb (the W planes of EVERY facet, being built) + XC * pad2_all (their Sphe / InvSphe / spatial-weight
+                           arrays) + the band cube rendered for Model_kMS.fits (ndegrid * npol * cube_npix^2 * 4 B) [+ XS for an SSD model].
+                           Needs ndegrid and cube_npix, else the cube is left out; pad2_all None omits XC.  (In basis mode the cube is freed
+                           before the CFs are built, so strictly it precedes this phase; the process was at 14.4 GB net while rendering it at
+                           7875 px, about the 15.9 GB of the CF init, so the term keeps the phase's bound honest.)
+                  solve    a + X1c rows term + XW * cf_gb_flux (the facets with flux only: killMS releases the empty facets' CFs before it
+                           cuts any grid, and the solve keeps what is left) + XC * pad2_nz (those facets' Sphe / InvSphe / SW, all alive while
+                           the grids are cut, Sphe only after) + X2n * nplanes * pad2_nz * 8e-9 (the model grids) [+ XS], and, in band mode
+                           only, the band cube too (it is alive while the grids are cut; with the basis it is freed first).
                 X1c (killMS >= v3.15.15, killMS#46): the rows of the largest --TChunk chunk (chunk_rows(times, TChunk)) * nchan -- the
                 solve holds one chunk's data, flags, weights and two predict buffers, and nothing rows x channels for the whole MS.
                 X1 (legacy, models fitted before killMS#46): the WHOLE MS (rows_total * nchan); used only when the model has no X1c.
-                X2n: the sky model's facet grids: the predict cuts the model image into one complex64 grid per facet and degrid band and
-                keeps them for the solve, but only for facets with model flux.  ndegrid = NChanSols (kMS.py sets Freq.NDegridBand from it);
-                pad2_nz = dico_facet_stats(...)["pad2_nz"], the sum of NpixFacetPadded^2 over the facets with flux.  pad2_nz None omits X2n
-                (the plan then under-predicts at large NPix; the caller says so).
+                X2n: the sky model's facet grids, complex64, for the facets with model flux only: pad2_nz = dico_facet_stats(...)["pad2_nz"],
+                the sum of NpixFacetPadded^2 over them, times nplanes planes.  nplanes = nb, the DicoModel's distinct spectral functions
+                (model_basis_nb), when `basis` (killMS's PredictBasisGrids, default on) and nb is known and below ndegrid; else ndegrid =
+                NChanSols (kMS.py sets Freq.NDegridBand from it), killMS's one grid per degrid band.  pad2_nz None omits X2n (the plan then
+                under-predicts at large NPix; the caller says so).
                 XS: an SSD DicoModel is a dense image (nterms x NPix x NPix) that the predict expands: [SSD] * NPix^2 * 1e-9 (npix None omits it).
-                XW: the W-term kernels, cf_gb = cf_bytes(padded facet sizes, Cell, wmax, fmax) / 1e9, for every facet of the tessellation (all of
-                them, flux or not): large for a low-declination field (large w) and wide facets (cf_gb None omits it: the plan then
-                under-predicts at large w, ~6 GB on NGC 7541 at NPix 1225; the caller says so)."""
+                XW: the W-term kernels, cf_gb = cf_bytes(padded facet sizes, Cell, wmax, fmax) / 1e9 over every facet of the tessellation (the
+                cf_init phase) and cf_gb_flux over the flux facets (the solve phase; None: cf_gb, the old all-facet charge): large for a
+                low-declination field (large w) and wide facets (cf_gb None omits it: the plan then under-predicts at large w, ~6 GB on
+                NGC 7541 at NPix 1225; the caller says so).
+                XC: the CF arrays that are not W planes -- Sphe and InvSphe (float32, one per padded pixel) and the spatial-weight box -- 8.5 B
+                per padded pixel (killMS logs 6.20 GB freed for 101 empty facets = 5.18 GB beyond their W planes over 6.10e8 px: 8.49 B/px;
+                1.35 GB for 22 facets: 8.46 B/px): [XC] * pad2 * 1e-9, a FIXED coefficient (memplan-model.json), omitted when the model has none."""
                 c = model["kms"]["coefficients"]
-                terms = {"a": c["a"]}
+                base = {"a": c["a"]}
+                if cube_npix is None:
+                    cube_npix = npix
+                use_basis = bool(basis) and nb is not None and (ndegrid is None or int(nb) < int(ndegrid))
+                nplanes = int(nb) if use_basis else ndegrid
+                xs = {}
+                if ssd:
+                    if "XS" in c and npix is not None:
+                        xs["XS"] = c["XS"] * npix ** 2 * 1e-9
+                    if "model=SSD" in c:
+                        xs["model=SSD"] = c["model=SSD"]
+                cube = ndegrid * npol * cube_npix ** 2 * 4e-9 if ndegrid is not None and cube_npix is not None else None
+                # phase 1: every facet's CFs are alive while they are built and the band cube is rendered
+                init = dict(base)
+                if "XW" in c and cf_gb is not None:
+                    init["XW"] = c["XW"] * cf_gb
+                if "XC" in c and pad2_all is not None:
+                    init["XC"] = c["XC"] * pad2_all * 1e-9
+                if cube is not None:
+                    init["cube"] = cube
+                init.update(xs)
+                # phase 2: after the early CF release and the cut: the flux facets' CFs and the grids, for the rest of the solve
+                solve = dict(base)
                 if "X1c" in c:
                     if rows_chunk is None:
                         raise ValueError("kms_peak: this model's row term is per TChunk chunk (X1c): pass rows_chunk")
-                    terms["X1c"] = c["X1c"] * rows_chunk * nchan * 8e-9
+                    solve["X1c"] = c["X1c"] * rows_chunk * nchan * 8e-9
                 else:
-                    terms["X1"] = c["X1"] * rows_total * nchan * 8e-9
-                if "X2n" in c and pad2_nz is not None and ndegrid is not None:
-                    terms["X2n"] = c["X2n"] * ndegrid * pad2_nz * 8e-9
-                if "XW" in c and cf_gb is not None:
-                    terms["XW"] = c["XW"] * cf_gb
-                if ssd:
-                    if "XS" in c and npix is not None:
-                        terms["XS"] = c["XS"] * npix ** 2 * 1e-9
-                    if "model=SSD" in c:
-                        terms["model=SSD"] = c["model=SSD"]
-                return float(sum(terms.values())), terms
+                    solve["X1"] = c["X1"] * rows_total * nchan * 8e-9
+                if "XW" in c and (cf_gb_flux if cf_gb_flux is not None else cf_gb) is not None:
+                    solve["XW"] = c["XW"] * (cf_gb_flux if cf_gb_flux is not None else cf_gb)
+                if "XC" in c and pad2_nz is not None:
+                    solve["XC"] = c["XC"] * pad2_nz * 1e-9
+                if "X2n" in c and pad2_nz is not None and nplanes is not None:
+                    solve["X2n"] = c["X2n"] * nplanes * pad2_nz * 8e-9
+                if not use_basis and cube is not None:
+                    solve["cube"] = cube
+                solve.update(xs)
+                p_init, p_solve = float(sum(init.values())), float(sum(solve.values()))
+                phase = "cf_init" if p_init > p_solve else "solve"
+                terms = dict(init if phase == "cf_init" else solve)
+                terms.update(phase=phase, basis=use_basis, nplanes=nplanes,
+                             phases={"cf_init": dict(init, total=p_init), "solve": dict(solve, total=p_solve)})
+                return max(p_init, p_solve), terms
 
 
             def ddf_inputs_from_gd(GD, ms, mode=None):
@@ -1006,7 +1138,9 @@ cabs:
                 chunk is used).  Memory is flat in NCPU (phase 1), so NCPU is not part of the search.
                 Returns (best or None, every combination tried, {step: (nfacets, sum pad^2)}); an entry is dict(chunk_hours,
                 chan_step, nchan, rows_chunk, peak_gb, planned_gb, fits, limit_step, by_step).
-                kms: None, or dict(ndegrid=NChanSols[, tchunk=--TChunk hours (default 0.5), dtmin=solution interval in minutes (default 5),
+                kms: None, or dict(ndegrid=NChanSols[, nb=planes per flux facet of the basis grids (killMS#70; None = one per degrid band, the
+                safe high side; at stage 0 there is no DicoModel, so the caller gives the configured basis's term count), basis=PredictBasisGrids
+                (default True), tchunk=--TChunk hours (default 0.5), dtmin=solution interval in minutes (default 5),
                 rows_chunk, rows_total, nchan, wmax, fmax]) to also require the killMS solve to fit, at the smallest TChunk the stage-3 plan would fall
                 back to (kms_tchunk_candidates; recorded as kms_tchunk in each entry): stage 3 halves TChunk until the solve fits.  The solve is a separate process that runs after the finalize clean, flat in DDFacet's ChunkHours / ChanStep
                 (it reads its own --TChunk chunks of every channel), so it is one more entry of by_step ("kms") and, when it is the largest,
@@ -1052,7 +1186,7 @@ cabs:
                                       ssd=str(base["mode"]).upper().startswith("SSD"), ndegrid=int(kms["ndegrid"]), pad2_nz=gk[1],
                                       npix=GD["Image"]["NPix"],
                                       rows_chunk=kms.get("rows_chunk", chunk_rows(ms["times"], kms_tchunk)),
-                                      cf_gb=cf_gb)[0]
+                                      cf_gb=cf_gb, nb=kms.get("nb"), basis=kms.get("basis", True), pad2_all=gk[1])[0]
                 option_sets = lowmem_options(model, GD, allow_lowmem, steps=steps)
                 psf_os = (GD.get("Facets") or {}).get("PSFOversize")
                 dgk = degrid_group(GD, degridgroup)
@@ -1337,24 +1471,34 @@ cabs:
                 "coefficients": {
                   "a": 2.9524906877122743,
                   "X1c": 18.621403341551,
-                  "X2n": 1.3631681896736438,
+                  "X2n": 1.0,
                   "XS": 734.8050773808027,
-                  "XW": 1.0
+                  "XW": 1.0,
+                  "XC": 8.5
                 },
                 "features": {
                   "a": "constant floor (GB)",
                   "X1c": "rows of the largest --TChunk chunk (memplan_lib.chunk_rows(times, TChunk)) * nchan, times 8e-9: one chunk's data, flags, weights and the two predict buffers (killMS >= v3.15.15, killMS#46)",
-                  "X2n": "NDegridBand (= NChanSols: kMS.py sets Freq.NDegridBand from it) * sum of NpixFacetPadded^2 over the facets that hold model flux (a model pixel > 0 at a degrid band where the facet's spatial weight is non-zero: memplan_lib.dico_facet_stats), times 8e-9: the predict's per-facet model grids (complex64, one plane per degrid band; killMS keeps them only for facets with flux)",
+                  "X2n": "nplanes * sum of NpixFacetPadded^2 over the facets that hold model flux (a model pixel > 0 at a degrid band where the facet's spatial weight is non-zero: memplan_lib.dico_facet_stats), times 8e-9: the predict's per-facet model grids (complex64; killMS keeps them only for facets with flux).  nplanes = NB, the DicoModel's distinct spectral functions (memplan_lib.model_basis_nb: 3 for the nspline production models), with killMS >= the release of killMS#70 and PredictBasisGrids on (the default); NDegridBand (= NChanSols: kMS.py sets Freq.NDegridBand from it) when PredictBasisGrids is 0, the model has no basis (SSD) or NB >= NChanSols.  FIXED at 1.0 (2026-12, killMS#70): the grids are exactly nplanes * pad2_nz * 8 B (killMS logs 'Model grids: ... X GB': 5.52 GB for 40 flux facets x 3 planes, 16.97 GB for 119 x 3, as computed); the 1.363 this term had was fitted on pre-#70 band-mode runs and absorbed the CF arrays now in XC, the band cube now explicit in the cf_init phase, and the setup order",
                   "XS": "[sky model is SSD] * NPix^2 * 1e-9: an SSD DicoModel is a dense image (Comp Vals, nterms x NPix x NPix) that the predict expands, so its cost follows the image size (HMP models are sparse pixel lists)",
-                  "XW": "the W-term kernels, GB: memplan_lib.cf_bytes(padded facet sizes, Cell, max |w|, top channel frequency, CF-Support, CF-Nw, CF-OverS) / 1e9 over EVERY facet of the solve's tessellation -- CF-Nw W-planes and conjugates, plane i complex64 (Sup_i * OverS)^2, Sup_i up to where the kernel of max |w| over the padded facet falls to 1e-3 (DDFacet ModCF.InitW; exact against DDFacet's kernels and the NGC 7541 tracemalloc profile)"
+                  "XW": "the W-term kernels, GB: memplan_lib.cf_bytes(padded facet sizes, Cell, max |w|, top channel frequency, CF-Support, CF-Nw, CF-OverS) / 1e9 -- CF-Nw W-planes and conjugates, plane i complex64 (Sup_i * OverS)^2, Sup_i up to where the kernel of max |w| over the padded facet falls to 1e-3 (DDFacet ModCF.InitW; exact against DDFacet's kernels and the NGC 7541 tracemalloc profile).  Over EVERY facet in the cf_init phase, over the facets with flux only (cf_gb_flux) in the solve phase: killMS#70 releases the empty facets' CFs before it cuts any grid",
+                  "XC": "the CF arrays that are not W planes -- Sphe and InvSphe (float32) and the spatial-weight box -- 8.5 B per padded pixel: XC * sum of NpixFacetPadded^2 * 1e-9, over every facet in the cf_init phase and over the flux facets in the solve phase (all alive while the grids are cut; the solve keeps only Sphe, 4 B/px, afterwards: conservative).  FIXED, measured from killMS's own log of what it frees: 6.20 GB for 101 empty facets (5.18 GB beyond their W planes over 6.10e8 px = 8.49 B/px) and 1.35 GB for 22 (8.46 B/px)"
                 },
                 "npoints": 13,
                 "underdetermined": false,
                 "fixed_terms": {
                   "XS": 734.8050773808027,
-                  "XW": 1.0
+                  "XW": 1.0,
+                  "X2n": 1.0,
+                  "XC": 8.5
                 },
-                "dropped_terms": []
+                "dropped_terms": [],
+                "basis_update": {
+                  "date": "2026-12-03",
+                  "what": "hand-set for killMS#70 (spectral-basis facet grids, two-phase setup), NOT a refit: X2n 1.363 -> 1.0 (fixed, the grid bytes are exact), XC = 8.5 added (fixed), peak = max(cf_init, solve) over two phases (memplan_lib.kms_peak), band cube explicit.  a (2.95), X1c (18.62) and XS are the pre-#70 fit, unchanged.",
+                  "check": "target_1 of mergA_tim, 7875 px, 141 facets, NChanSols 20 (host-used GB, ~2.9 GB baseline): basis default model setup 18.8 / full solve 25.9, basis converged model setup 30.2, band default model setup 53.2; see research/data/kms-mem-36/README.md and tests/test_memplan_kms.py",
+                  "needs": "basis-mode runs across geometries to refit a, X1c and X2n (and XC): the full solve of the basis run is under-predicted by 18 %, the 1.25 margin only just covers it; the pre-#70 band-mode points (tools/memplan-runs-p6.tsv) describe the old setup order and cannot be fitted with this structure.  Do not regenerate this file with memplan-fit.py --write-model from those runs: it would restore X2n 1.363 and drop XC"
+                }
               }
             }
             '''
@@ -1388,13 +1532,18 @@ cabs:
                     _dm = None
                 geom = L.dico_facet_stats(_df, _dm, freqs=L.degrid_freqs(MS, int(NChanSolsWant)))
                 _pads, _cell = L.dico_facet_pads(_df)
-                _wmax, _fmax = L.ms_w_fmax(MS)     # killMS: the whole UVW column
-                geom.update(cf_gb=L.cf_bytes(_pads, _cell, _wmax, _fmax) / 1e9, wmax_m=_wmax, fmax_hz=_fmax, cell_arcsec=_cell,
+                _wmax, _fmax = L.ms_w_fmax(MS, unflagged=True)     # killMS --wmax: the unflagged rows (kms-wmax, #39)
+                L.cf_gb_split(geom, _pads, _cell, _wmax, _fmax)
+                geom.update(wmax_m=_wmax, fmax_hz=_fmax, cell_arcsec=_cell,
                             cf=[7, 100, 11], source="DicoFacet (DDFacet's tessellation; CF at DDFacet's defaults)")
             else:
                 warnings.append("no facets (BaseImageName + NodesFile, or DicoFacet): the facet-grid and W-kernel terms are left out "
                                 "and the prediction is LOW at large NPix / large w")
             ndegrid = int(NChanSolsWant)
+            basis = bool(_opt("PredictBasisGrids", True))
+            nb = geom.get("nb") if geom else None       # None: no DicoModel / SSD / NB >= NChanSols -> one grid per band
+            if nb is not None and nb >= ndegrid:
+                nb = None
             _want = float(TChunkWant)
             _cands = L.kms_tchunk_candidates(_want, float(_opt("dtMin", 5.0)))
             tried = []
@@ -1403,7 +1552,10 @@ cabs:
                 PeakGB, terms = L.kms_peak(model, ms["nrows"], ms["nchan"], ssd=ssd, ndegrid=ndegrid,
                                            pad2_nz=geom["pad2_nz"] if geom else None,
                                            npix=geom["npix_est"] if geom else None, rows_chunk=rows_chunk,
-                                           cf_gb=geom["cf_gb"] if geom else None)
+                                           cf_gb=geom["cf_gb"] if geom else None,
+                                           cf_gb_flux=geom["cf_gb_flux"] if geom else None, nb=nb, basis=basis,
+                                           pad2_all=geom["pad2"] if geom else None,
+                                           cube_npix=(geom.get("npix_model") or geom["npix_est"]) if geom else None)
                 PlannedGB = PeakGB * margin
                 Fits = bool(PlannedGB <= ram_gb)
                 tried.append(dict(tchunk=TChunk, rows_chunk=rows_chunk, peak_gb=round(PeakGB, 3), fits=Fits))
@@ -1424,6 +1576,9 @@ cabs:
                       % (geom["nfac"], geom["nfac_nz"], geom["pad2"], geom["pad2_nz"], ndegrid))
                 print("W-kernels: %.2f GB (max |w| %.0f m, top channel %.1f MHz, Cell %.3g arcsec)"
                       % (geom["cf_gb"], geom["wmax_m"], geom["fmax_hz"] / 1e6, geom["cell_arcsec"]))
+                print("model grids: %s planes per flux facet%s; the setup peak binds in the %s phase (cf_init %.1f GB, solve %.1f GB)"
+                      % (terms["nplanes"], " (spectral basis, NB %d)" % nb if terms["basis"] else " (one per degrid band)",
+                         terms["phase"], terms["phases"]["cf_init"]["total"], terms["phases"]["solve"]["total"]))
             for _w in warnings:
                 print("WARNING: " + _w)
             print("predicted peak %.1f GB, x%g = %.1f GB; budget %.1f GB (%s); %d core(s)%s -> %s"
@@ -1436,6 +1591,7 @@ cabs:
                                planned_gb=PlannedGB, margin=margin, ram_gb=ram_gb, ram_source=ram_source,
                                ssd_model=ssd, rows_total=ms["nrows"], rows_chunk=rows_chunk, tchunk_want=_want,
                                tchunk_tried=tried, nchan=ms["nchan"], terms=terms, ndegrid=ndegrid,
+                               predict_basis_grids=basis, nb=nb, phase=terms["phase"],
                                facets=geom, warnings=warnings,
                                model_fitted=model.get("fitted"), flags=Flags), _fh, indent=2)
             if not Fits and bool(_opt("FailOnNoFit", True)):

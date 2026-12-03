@@ -10,6 +10,46 @@ DDFacet's `CHANGES.md` and commit history, killMS's commit history, and
 
 ## [Unreleased]
 
+## [0.3.31] - 2026-12-03
+
+### Container images
+
+- DDFacet `ghcr.io/tmolteno/ddfacet:v0.16.26` → `v0.16.27`.
+- killMS `ghcr.io/tmolteno/killms:v3.15.34` → `v3.15.35`.
+- Image pins are those of the cabs synced from meerkat_imaging, equal to the latest upstream tags.
+
+### DDFacet
+
+#### `v0.16.27` (2026-12-03)
+- lock: dask-ms-2 0.2.38 (uv lock --check green; full suite left to the release cadence) (`cb7d5e05`)
+- fix: raw strings for regexes/docstrings (SyntaxWarning: invalid escape sequence) (`622f6e97`)
+- lock: casacure 3.8.46 (uv lock --check green; suite left to release cadence) (`247598b0`)
+- Spectral-basis facet grids: keep NB basis grids per flux facet instead of NDegridBand band grids (`6c30a4ef`)
+- Spectral-basis grids: the model-grid worker keeps one FacetGrid writer; tests no longer depend on the numpy error state (`813a1fe5`)
+- build: constrain scikit-build<1 for the PyBDSF build (1.0.0, 2026-12-02, leaves numpy's include directory off the f2py runtime: numpy/arrayobject.h not found) (`5915b5f4`)
+- image: fetch EveryBeam's aocommon submodule from ASTRON's mirror (gitlab.com/aroffringa/aocommon no longer allows anonymous clones; the mirror holds the pinned commit 591854fc) (`d5ea43fc`)
+
+### killMS
+
+#### `v3.15.35` (2026-12-03)
+- Compute CF.wmax from the unflagged baselines (killMS#69) (`056c8f3`)
+- lock: casacure 3.8.46 (uv lock --check green) (`8f38420`)
+- Keep NB spectral basis grids per flux facet instead of NDegridBand band grids; release empty facets' CFs before the cut (`e581622`)
+- smoke_degrid_chunk: skip the spectral-basis parity check when DDFacet has no basis grids (setModelBasis / degrid_capi_v2), as LoadModel falls back; the gate builds FROM the released DDFacet (`69c5d5b`)
+
+### Cab changes (meerkat_imaging)
+
+meerkat_imaging `f313720` → `07bda5c`:
+
+- killMS --wmax from the unflagged rows (#39); plan-uvmax charges the in-cut max |w| and scans instead of bisecting (`d10e39a`)
+- killMS#70 memory plan: the model grids are NB spectral-basis planes per flux facet (NB from the DicoModel, as DDFacet's GiveModelBasis), the setup peak is the max of CF init (all CFs + band cube) and the solve (flux CFs + grids + rows), X2n fixed 1.0 + XC 8.5 B/padded px (hand-set, not refitted); PredictBasisGrids in the killMS schema, the plan, plan-uvmax and both solves. Needs killMS >= the #70 release: push only with its pins commit (`677db8e`)
+
+### Packaging
+
+- Package version bumped from `0.3.30` to `0.3.31`.
+- Cabs and schemas synced from `meerkat_imaging/cabs` (`invoke sync`).
+- Changelog generated from the `../DDFacet` and `../killMS` commit history and meerkat_imaging's cab history.
+
 ## [0.3.30] - 2026-11-28
 
 ### Container images
@@ -1326,7 +1366,8 @@ meerkat_imaging `529047a` → `76ccf43`:
   plus the `ddfacet-memory-plan` and `killms-memory-plan` cabs.
 - PyPI trusted publishing (OIDC) on `vX.Y.Z` tags.
 
-[Unreleased]: https://github.com/tmolteno/dde-cargo/compare/v0.3.30...HEAD
+[Unreleased]: https://github.com/tmolteno/dde-cargo/compare/v0.3.31...HEAD
+[0.3.31]: https://github.com/tmolteno/dde-cargo/compare/v0.3.30...v0.3.31
 [0.3.30]: https://github.com/tmolteno/dde-cargo/compare/v0.3.29...v0.3.30
 [0.3.29]: https://github.com/tmolteno/dde-cargo/compare/v0.3.28...v0.3.29
 [0.3.28]: https://github.com/tmolteno/dde-cargo/compare/v0.3.27...v0.3.28

@@ -77,6 +77,13 @@ RemoveDDFCache:
 FilterNegComp:
   dtype: str
   required: false
+PredictBasisGrids:
+  dtype: bool
+  default: true
+  info: >-
+    Keep the facets' model grids as the model's few spectral basis grids (NB per flux facet) instead of one per degrid band
+    (NChanSols per facet): the same model visibilities, NB/NChanSols of the memory.  0 forces the per-band grids (killMS#70;
+    killms-memory-plan plans the grids from the same value).
 ThSolve:
   dtype: str
   required: false
