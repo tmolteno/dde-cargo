@@ -10,6 +10,46 @@ DDFacet's `CHANGES.md` and commit history, killMS's commit history, and
 
 ## [Unreleased]
 
+## [0.3.32] - 2026-12-08
+
+### Container images
+
+- DDFacet `ghcr.io/tmolteno/ddfacet:v0.16.27` → `v0.16.28`.
+- killMS `ghcr.io/tmolteno/killms:v3.15.35` → `v3.15.36`.
+- Image pins are those of the cabs synced from meerkat_imaging, equal to the latest upstream tags.
+
+### DDFacet
+
+#### `v0.16.28` (2026-12-08)
+- fix: HMP alpha-basis band response is the linear band mean (DDFacet#119); zero-weight bands no longer divide by zero (`611f552a`)
+- tools: run_local_tests.sh must not shadow venv packages, and DDF_TEST_TMP falls back when ~/tmp is read-only (`8944ba5e`)
+- remove: [Freq] FMinMHz/FMaxMHz -- the band override crashed on MS channels outside it (meerkat_imaging#47) (`ee817804`)
+- deps: PyBDSF pin 45dd35ec -> a514760d (DDFacet#188); upstream PyBDSF#406 carries #187's fix, gausfit-edge patch dropped (`82077aad`)
+- image: drop unused casacore measures data (DDFacet#168) -- keep TAI_UTC + Observatories (`981d0289`)
+- docs: free-threaded CPython 3.14t dependency audit (DDFacet#117); CHANGES for #188/#168/#117 (`5b44857d`)
+- docs: commit TODO.md -- the list the Dockerfile's TODO references point at (DDFacet#168) (`0c87b927`)
+- test: re-record TestHMPFluxMeasure's aarch64 alpha-PI golden for DDFacet#119 (`de802a5c`)
+- docs: CHANGES -- the release heading comes from invoke bump, not the #119 entry (the Unreleased section now holds #119, meerkat_imaging#47, #188, #168 and #117) (`2c3fd5e3`)
+- image: drop DDFacet#40's area_polygon build check -- PyBDSF a514760d (DDFacet#188) removed it (`d951574d`)
+
+### killMS
+
+#### `v3.15.36` (2026-12-08)
+- Rebuilt on DDFacet `v0.16.28`; no source changes.
+
+### Cab changes (meerkat_imaging)
+
+meerkat_imaging `07bda5c` → `c21ec15`:
+
+- cabs: drop [Freq] FMinMHz/FMaxMHz from the ddfacet schema (meerkat_imaging#47); handover (`3bc6c52`)
+- killMS#70 close-out: the basis solve charges one cube of predict residue, and the band-vs-basis whole-solve timing is measured (`4ad2207`)
+
+### Packaging
+
+- Package version bumped from `0.3.31` to `0.3.32`.
+- Cabs and schemas synced from `meerkat_imaging/cabs` (`invoke sync`).
+- Changelog generated from the `../DDFacet` and `../killMS` commit history and meerkat_imaging's cab history.
+
 ## [0.3.31] - 2026-12-03
 
 ### Container images
@@ -1366,7 +1406,8 @@ meerkat_imaging `529047a` → `76ccf43`:
   plus the `ddfacet-memory-plan` and `killms-memory-plan` cabs.
 - PyPI trusted publishing (OIDC) on `vX.Y.Z` tags.
 
-[Unreleased]: https://github.com/tmolteno/dde-cargo/compare/v0.3.31...HEAD
+[Unreleased]: https://github.com/tmolteno/dde-cargo/compare/v0.3.32...HEAD
+[0.3.32]: https://github.com/tmolteno/dde-cargo/compare/v0.3.31...v0.3.32
 [0.3.31]: https://github.com/tmolteno/dde-cargo/compare/v0.3.30...v0.3.31
 [0.3.30]: https://github.com/tmolteno/dde-cargo/compare/v0.3.29...v0.3.30
 [0.3.29]: https://github.com/tmolteno/dde-cargo/compare/v0.3.28...v0.3.29

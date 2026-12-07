@@ -81,7 +81,7 @@ vars:
       name: killms
       # Pin this to whatever the recipe's killMS step uses (tools/check-pins.py).  The plan itself needs only numpy
       # and casacure.
-      version: v3.15.35
+      version: v3.15.36
 
 cabs:
     killms-memory-plan:
@@ -1011,10 +1011,16 @@ cabs:
                            7875 px, about the 15.9 GB of the CF init, so the term keeps the phase's bound honest.)
                   solve    a + X1c rows term + XW * cf_gb_flux (the facets with flux only: killMS releases the empty facets' CFs before it
                            cuts any grid, and the solve keeps what is left) + XC * pad2_nz (those facets' Sphe / InvSphe / SW, all alive while
-                           the grids are cut, Sphe only after) + X2n * nplanes * pad2_nz * 8e-9 (the model grids) [+ XS], and, in band mode
-                           only, the band cube too (it is alive while the grids are cut; with the basis it is freed first).
+                           the grids are cut, Sphe only after) + X2n * nplanes * pad2_nz * 8e-9 (the model grids) + the band cube [+ XS].
+                           The cube: in band mode it is alive while the grids are cut (charged always); in basis mode killMS frees it before
+                           the cut, so the rows-free setup has no cube -- but once the predict runs (rows loaded) the peak is one cube above
+                           the cube-free solve terms (killMS#70 refit, 2026-12: 25.24 GB net measured against 18.77 without it at 7875 px,
+                           40.2 against 35.06 on the converged DI model, both with rows), so it is charged there too.  Its bytes are exact.
                 X1c (killMS >= v3.15.15, killMS#46): the rows of the largest --TChunk chunk (chunk_rows(times, TChunk)) * nchan -- the
                 solve holds one chunk's data, flags, weights and two predict buffers, and nothing rows x channels for the whole MS.
+                killMS's reader can hold a larger chunk than TChunk asks for: on the killMS#70 legs (340380 rows, "Reading rows
+                [0 -> 170190]" in every leg) the read chunk was 170190 rows at TChunk 0.25, 0.5 and 1.0 and the peak was flat to 1 %.
+                When the run's own "Reading rows" lines disagree with chunk_rows(times, TChunk), the log is what the run holds.
                 X1 (legacy, models fitted before killMS#46): the WHOLE MS (rows_total * nchan); used only when the model has no X1c.
                 X2n: the sky model's facet grids, complex64, for the facets with model flux only: pad2_nz = dico_facet_stats(...)["pad2_nz"],
                 the sum of NpixFacetPadded^2 over them, times nplanes planes.  nplanes = nb, the DicoModel's distinct spectral functions
@@ -1065,7 +1071,7 @@ cabs:
                     solve["XC"] = c["XC"] * pad2_nz * 1e-9
                 if "X2n" in c and pad2_nz is not None and nplanes is not None:
                     solve["X2n"] = c["X2n"] * nplanes * pad2_nz * 8e-9
-                if not use_basis and cube is not None:
+                if cube is not None and (not use_basis or rows_chunk):
                     solve["cube"] = cube
                 solve.update(xs)
                 p_init, p_solve = float(sum(init.values())), float(sum(solve.values()))
@@ -1497,7 +1503,13 @@ cabs:
                   "date": "2026-12-03",
                   "what": "hand-set for killMS#70 (spectral-basis facet grids, two-phase setup), NOT a refit: X2n 1.363 -> 1.0 (fixed, the grid bytes are exact), XC = 8.5 added (fixed), peak = max(cf_init, solve) over two phases (memplan_lib.kms_peak), band cube explicit.  a (2.95), X1c (18.62) and XS are the pre-#70 fit, unchanged.",
                   "check": "target_1 of mergA_tim, 7875 px, 141 facets, NChanSols 20 (host-used GB, ~2.9 GB baseline): basis default model setup 18.8 / full solve 25.9, basis converged model setup 30.2, band default model setup 53.2; see research/data/kms-mem-36/README.md and tests/test_memplan_kms.py",
-                  "needs": "basis-mode runs across geometries to refit a, X1c and X2n (and XC): the full solve of the basis run is under-predicted by 18 %, the 1.25 margin only just covers it; the pre-#70 band-mode points (tools/memplan-runs-p6.tsv) describe the old setup order and cannot be fitted with this structure.  Do not regenerate this file with memplan-fit.py --write-model from those runs: it would restore X2n 1.363 and drop XC"
+                  "refit": {
+                    "date": "2026-12-07",
+                    "what": "the basis-mode solve phase now charges one band cube of predict residue (ndegrid * npol * cube_npix^2 * 4 B) whenever rows are loaded, as the band-mode solve already did.  That is the refit this block used to ask for: the full-solve profiles at 7875 px are exactly the cube-free solve terms plus one cube (25.24 GB net measured against 18.77 without it on the default DI model, 40.2 against 35.06 on the converged one), and on the 1875 px legs the same rule is 7-9 % over their 0.28 GB cube, so the term has the right scaling and its bytes are exact.  a (2.95), X1c (18.62), X2n (1.0), XC (8.5), XW (1.0) and XS are unchanged.",
+                    "runs": "research/data/kms-timing-70/ (2026-12-07): the band-vs-basis whole-solve pair on spark (arm64, NCPU 20) and the TChunk legs on spark and schmalzburg (x86, NCPU 12, the kms-ncomp-48 harness), plus the converged-model full solve's host profile from the O3yDk queue sampler on spark (43.1 GB).  The whole-solve timing the pair was cut for: basis 203-207 s against band 267-269 s (the setup cuts 3 grids instead of 20 and wins over the basis degrid's extra work), and 31.4-31.8 GB against 62.4-62.6 GB of tree memory.",
+                    "residuals": "every full-solve point is within 9 % of the prediction: 7875 px default basis 25.24 net measured / 23.72 predicted (NCPU 20) and 23.0 / 23.72 (NCPU 12), converged 40.2 / 40.08, default band 55.1 / 54.96; 1875 px basis 7.52-7.64 / 8.20 and band 9.7 / 10.38.  Before the refit the basis full solves were 18-26 % low and the 1.25 margin only just covered them.",
+                    "still_open": "the coefficients are still the pre-#70 fit plus fixed exact terms, not a least-squares refit on basis-mode runs; the pre-#70 band-mode points (tools/memplan-runs-p6.tsv) describe the old setup order and cannot be fitted with this structure.  chunk_rows(times, TChunk) can also disagree with the reader chunk a run actually holds (killMS kept a 170190-row chunk at TChunk 0.25/0.5/1.0 on these MSs and the peak was flat to 1 %): when they disagree, the run's own 'Reading rows' log lines are what it holds.  Do not regenerate this file with memplan-fit.py --write-model from the p6 runs: it would restore X2n 1.363 and drop XC"
+                  }
                 }
               }
             }

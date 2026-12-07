@@ -559,14 +559,6 @@ Freq:
       0.0)'
     required: false
     dtype: float
-  FMinMHz:
-    info: 'Gridding cube frequency Min. If 0, is ignored. (Default: 0.0)'
-    required: false
-    dtype: float
-  FMaxMHz:
-    info: 'Gridding cube frequency Max. If 0, is ignored. (Default: 0.0)'
-    required: false
-    dtype: float
   DegridBandMHz:
     info: 'Degridding cube frequency step. If 0, --Freq-NDegridBand is used instead.
       (Default: 0.0)'
