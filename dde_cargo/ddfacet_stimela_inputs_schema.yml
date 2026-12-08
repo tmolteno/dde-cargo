@@ -451,6 +451,16 @@ Beam:
       channel. (Default: 0)'
     required: false
     dtype: int
+  FreqInterp:
+    info: 'How the beam Jones is taken per visibility channel from the NBand beam nodes.
+      nearest: the nearest node''s Jones (piecewise constant, as always). linear: linear
+      interpolation in frequency between the nodes (extrapolated linearly beyond the
+      outer two), applied per antenna before the J0 M J1^H product in the gridder and
+      degridder. The average beam used for the normalisation stays nearest. (Default:
+      nearest; ddfacet >= the meerkat_imaging#52 release -- no default here, so older images
+      are never passed it)'
+    required: false
+    choices: [nearest, linear]
   CenterNorm:
     info: 'Normalize beam so that its amplitude at the centre is 1. (Default: False)'
     required: false
@@ -573,6 +583,16 @@ Freq:
       0)'
     required: false
     dtype: int
+  DegridMode:
+    info: 'How the predict renders the model spectrum. band: the model is rendered at
+      each degrid band centre (piecewise constant per band, as always). basis: the model''s
+      spectral basis images are weighted per visibility channel, so the predicted spectrum
+      is exact (needs a model machine that provides GiveModelBasis, i.e. HMP; otherwise
+      falls back to band with a log line). The degrid band blocks (NDegridBand) are
+      unchanged. (Default: band; ddfacet >= the meerkat_imaging#52 release -- no default
+      here, so older images are never passed it)'
+    required: false
+    choices: [band, basis]
 DDESolutions:
   DDSols:
     info: Name of the DDE solution file

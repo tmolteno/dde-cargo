@@ -37,20 +37,20 @@ through `kMS.py`.
 
 | Cab | Kind | Purpose | Image |
 |---|---|---|---|
-| [`bdsf.catalog`](#cab-bdsf-catalog) | image override | Image-only override that runs cult-cargo's PyBDSF catalogue step in the multi-arch DDFacet image. | `ghcr.io/tmolteno/ddfacet:v0.16.28` |
-| [`ddfacet`](#cab-ddfacet) | container | Direction-dependent imager, gridder and deconvolver (`DDF.py`). | `ghcr.io/tmolteno/ddfacet:v0.16.28` |
-| [`killms`](#cab-killms) | container | Direction-dependent gain solver (`kMS.py`). | `ghcr.io/tmolteno/killms:v3.15.36` |
-| [`ddf_makemodel`](#cab-ddf-makemodel) | container | Build a direction-clustering catalogue from a DS9 region (`MakeModel.py`). | `ghcr.io/tmolteno/ddfacet:v0.16.28` |
-| [`ddf_makemask`](#cab-ddf-makemask) | container | Make a FITS clean mask from a restored image (`MakeMask.py`). | `ghcr.io/tmolteno/ddfacet:v0.16.28` |
-| [`dilatemask`](#cab-dilatemask) | python-code | Dilate an external clean mask by N synthesised beams. | `ghcr.io/tmolteno/ddfacet:v0.16.28` |
-| [`clustercat`](#cab-clustercat) | container | Cluster a source catalogue into DD direction nodes (`ClusterCat.py`). | `ghcr.io/tmolteno/ddfacet:v0.16.28` |
-| [`ddfacet-get-npix`](#cab-ddfacet-get-npix) | python-code | Compute the padded image size DDFacet needs. | `ghcr.io/tmolteno/ddfacet:v0.16.28` |
-| [`modelcat`](#cab-modelcat) | python-code | Replace BDSF catalogue fluxes with the first-pass model flux. | `ghcr.io/tmolteno/ddfacet:v0.16.28` |
-| [`autofacet`](#cab-autofacet) | python-code | Derive facet centres from the DI image products. | `ghcr.io/tmolteno/ddfacet:v0.16.28` |
-| [`snapnodes`](#cab-snapnodes) | python-code | Move DD direction nodes onto the dominant modelled source in each cell. | `ghcr.io/tmolteno/ddfacet:v0.16.28` |
-| [`ddfacet-memory-plan`](#cab-ddfacet-memory-plan) | memory plan | Suggest DDFacet NCPU, chunk size and channel step from a memory budget. | `ghcr.io/tmolteno/ddfacet:v0.16.28` |
-| [`killms-memory-plan`](#cab-killms-memory-plan) | memory plan | Suggest killMS NCPU, chunk size and solution interval from a memory budget. | `ghcr.io/tmolteno/killms:v3.15.36` |
-| [`pick-reference-ant`](#cab-pick-reference-ant) | python-code | Pick the reference antenna from flag fraction and distance to the array centre. | `ghcr.io/tmolteno/ddfacet:v0.16.28` |
+| [`bdsf.catalog`](#cab-bdsf-catalog) | image override | Image-only override that runs cult-cargo's PyBDSF catalogue step in the multi-arch DDFacet image. | `ghcr.io/tmolteno/ddfacet:v0.16.29` |
+| [`ddfacet`](#cab-ddfacet) | container | Direction-dependent imager, gridder and deconvolver (`DDF.py`). | `ghcr.io/tmolteno/ddfacet:v0.16.29` |
+| [`killms`](#cab-killms) | container | Direction-dependent gain solver (`kMS.py`). | `ghcr.io/tmolteno/killms:v3.15.37` |
+| [`ddf_makemodel`](#cab-ddf-makemodel) | container | Build a direction-clustering catalogue from a DS9 region (`MakeModel.py`). | `ghcr.io/tmolteno/ddfacet:v0.16.29` |
+| [`ddf_makemask`](#cab-ddf-makemask) | container | Make a FITS clean mask from a restored image (`MakeMask.py`). | `ghcr.io/tmolteno/ddfacet:v0.16.29` |
+| [`dilatemask`](#cab-dilatemask) | python-code | Dilate an external clean mask by N synthesised beams. | `ghcr.io/tmolteno/ddfacet:v0.16.29` |
+| [`clustercat`](#cab-clustercat) | container | Cluster a source catalogue into DD direction nodes (`ClusterCat.py`). | `ghcr.io/tmolteno/ddfacet:v0.16.29` |
+| [`ddfacet-get-npix`](#cab-ddfacet-get-npix) | python-code | Compute the padded image size DDFacet needs. | `ghcr.io/tmolteno/ddfacet:v0.16.29` |
+| [`modelcat`](#cab-modelcat) | python-code | Replace BDSF catalogue fluxes with the first-pass model flux. | `ghcr.io/tmolteno/ddfacet:v0.16.29` |
+| [`autofacet`](#cab-autofacet) | python-code | Derive facet centres from the DI image products. | `ghcr.io/tmolteno/ddfacet:v0.16.29` |
+| [`snapnodes`](#cab-snapnodes) | python-code | Move DD direction nodes onto the dominant modelled source in each cell. | `ghcr.io/tmolteno/ddfacet:v0.16.29` |
+| [`ddfacet-memory-plan`](#cab-ddfacet-memory-plan) | memory plan | Suggest DDFacet NCPU, chunk size and channel step from a memory budget. | `ghcr.io/tmolteno/ddfacet:v0.16.29` |
+| [`killms-memory-plan`](#cab-killms-memory-plan) | memory plan | Suggest killMS NCPU, chunk size and solution interval from a memory budget. | `ghcr.io/tmolteno/killms:v3.15.37` |
+| [`pick-reference-ant`](#cab-pick-reference-ant) | python-code | Pick the reference antenna from flag fraction and distance to the array centre. | `ghcr.io/tmolteno/ddfacet:v0.16.29` |
 
 ## Typical wiring
 
@@ -85,7 +85,7 @@ recipe's own step flow controls what runs.
 **Purpose:** Image-only override that runs cult-cargo's PyBDSF catalogue step in the multi-arch DDFacet image.
 
 **Kind:** image override  
-**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.28`  
+**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.29`  
 
 ### Notes
 
@@ -125,7 +125,7 @@ This cab defines no outputs.
 **Purpose:** Direction-dependent imager, gridder and deconvolver (`DDF.py`).
 
 **Kind:** container  
-**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.28`  
+**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.29`  
 **Command:** `DDF.py`  
 
 ### Notes
@@ -378,7 +378,7 @@ solutions applied.  `ddfacet-memory-plan` can choose `Parallel.NCPU`,
 </details>
 
 <details>
-<summary><code>Beam</code> (23 parameters)</summary>
+<summary><code>Beam</code> (24 parameters)</summary>
 
 *Primary-beam model, evaluation and smoothing.*
 
@@ -389,6 +389,7 @@ solutions applied.  `ddfacet-memory-plan` can choose `Parallel.NCPU`,
 | `Beam.LOFARBeamMode` | `str` | no | — | Legacy LOFAR beam mode; unused now that LOFAR is served by EveryBeam (which reads PhasedArrayMode). (Default: AE) |
 | `Beam.PhasedArrayMode` | `str` | no | — | Phased array beam mode for the EveryBeam model: A is the array factor alone, AE adds the element beam. (Default: A) |
 | `Beam.NBand` | `int` | no | — | Number of channels over which same beam value is used. 0 means use every channel. (Default: 0) |
+| `Beam.FreqInterp` | `str` | no | — | How the beam Jones is taken per visibility channel from the NBand beam nodes. nearest: the nearest node's Jones (piecewise constant, as always). linear: linear interpolation in frequency between the nodes (extrapolated linearly beyond the outer two), applied per antenna before the J0 M J1^H product in the gridder and degridder. The average beam used for the normalisation stays nearest. (Default: nearest; ddfacet >= the meerkat_imaging#52 release -- no default here, so older images are never passed it) Choices: `nearest`, `linear` |
 | `Beam.CenterNorm` | `bool` | no | — | Normalize beam so that its amplitude at the centre is 1. (Default: False) |
 | `Beam.Smooth` | `str` | no | — | Compute the interpolated smooth beam (Default: False) |
 | `Beam.SmoothNPix` | `int` | no | — | Number of pixels the beam is evaluated and smoothed (Default: 11) |
@@ -411,7 +412,7 @@ solutions applied.  `ddfacet-memory-plan` can choose `Parallel.NCPU`,
 </details>
 
 <details>
-<summary><code>Freq</code> (4 parameters)</summary>
+<summary><code>Freq</code> (5 parameters)</summary>
 
 *Frequency and channel handling.*
 
@@ -421,6 +422,7 @@ solutions applied.  `ddfacet-memory-plan` can choose `Parallel.NCPU`,
 | `Freq.DegridBandMHz` | `float` | no | — | Degridding cube frequency step. If 0, --Freq-NDegridBand is used instead. (Default: 0.0) |
 | `Freq.NBand` | `int` | no | — | Number of image bands for gridding. (Default: 1) |
 | `Freq.NDegridBand` | `int` | no | — | Number of image bands for degridding. 0 means degrid each channel. (Default: 0) |
+| `Freq.DegridMode` | `str` | no | — | How the predict renders the model spectrum. band: the model is rendered at each degrid band centre (piecewise constant per band, as always). basis: the model's spectral basis images are weighted per visibility channel, so the predicted spectrum is exact (needs a model machine that provides GiveModelBasis, i.e. HMP; otherwise falls back to band with a log line). The degrid band blocks (NDegridBand) are unchanged. (Default: band; ddfacet >= the meerkat_imaging#52 release -- no default here, so older images are never passed it) Choices: `band`, `basis` |
 
 </details>
 
@@ -795,7 +797,7 @@ ddfacet-target:
 **Purpose:** Direction-dependent gain solver (`kMS.py`).
 
 **Kind:** container  
-**Image:** `ghcr.io/tmolteno/killms:v3.15.36`  
+**Image:** `ghcr.io/tmolteno/killms:v3.15.37`  
 **Command:** `kMS.py`  
 
 ### Notes
@@ -955,11 +957,13 @@ as the cab pin; the memory-plan cab's image follows the killMS pin.
 </details>
 
 <details>
-<summary><code>Other parameters</code> (2 parameters)</summary>
+<summary><code>Other parameters</code> (4 parameters)</summary>
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
+| `FreqInterp` | `str` | no | — | Pre-applied beam per channel: nearest node (as always) or linear interpolation between the NChanBeamPerMS nodes with DDFacet's weights (meerkat_imaging#52; killms >= that release).  No default, so older images are never passed it. Choices: `nearest`, `linear` |
 | `PredictBasisGrids` | `bool` | no | `True` | Keep the facets' model grids as the model's few spectral basis grids (NB per flux facet) instead of one per degrid band (NChanSols per facet): the same model visibilities, NB/NChanSols of the memory.  0 forces the per-band grids (killMS#70; killms-memory-plan plans the grids from the same value). |
+| `PredictBasisPerChan` | `bool` | no | — | With PredictBasisGrids, evaluate the model's spectral-basis weights at every visibility channel (DDFacet's per-channel basis degrid) instead of once per NChanSols chunk, so the solve's model spectrum matches DDFacet's Freq.DegridMode basis (meerkat_imaging#52; killms >= that release).  No default, so older images are never passed it. |
 | `parset` | `File` | no | — | Name of parset to load parameters from (default is to start with global default settings.) |
 
 </details>
@@ -994,7 +998,7 @@ killms-target:
 **Purpose:** Build a direction-clustering catalogue from a DS9 region (`MakeModel.py`).
 
 **Kind:** container  
-**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.28`  
+**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.29`  
 **Command:** `MakeModel.py`  
 
 ### Notes
@@ -1042,7 +1046,7 @@ make-model:
 **Purpose:** Make a FITS clean mask from a restored image (`MakeMask.py`).
 
 **Kind:** container  
-**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.28`  
+**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.29`  
 **Command:** `MakeMask.py`  
 
 ### Notes
@@ -1087,7 +1091,7 @@ make-mask:
 **Purpose:** Dilate an external clean mask by N synthesised beams.
 
 **Kind:** python-code  
-**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.28`  
+**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.29`  
 **Command:** inline Python  
 
 ### Description
@@ -1135,7 +1139,7 @@ around bright sources; it does not change the deconvolution threshold.
 **Purpose:** Cluster a source catalogue into DD direction nodes (`ClusterCat.py`).
 
 **Kind:** container  
-**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.28`  
+**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.29`  
 **Command:** `ClusterCat.py`  
 
 ### Notes
@@ -1189,7 +1193,7 @@ cluster:
 **Purpose:** Compute the padded image size DDFacet needs.
 
 **Kind:** python-code  
-**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.28`  
+**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.29`  
 **Command:** inline Python  
 
 ### Description
@@ -1241,7 +1245,7 @@ ddfacet-target:
 **Purpose:** Replace BDSF catalogue fluxes with the first-pass model flux.
 
 **Kind:** python-code  
-**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.28`  
+**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.29`  
 **Command:** inline Python  
 
 ### Description
@@ -1306,7 +1310,7 @@ flux 0 and are dropped by `clustercat`'s `FluxMin`.  See DDFacet#33.
 **Purpose:** Derive facet centres from the DI image products.
 
 **Kind:** python-code  
-**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.28`  
+**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.29`  
 **Command:** inline Python  
 
 ### Description
@@ -1366,7 +1370,7 @@ working directory into the container.
 **Purpose:** Move DD direction nodes onto the dominant modelled source in each cell.
 
 **Kind:** python-code  
-**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.28`  
+**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.29`  
 **Command:** inline Python  
 
 ### Description
@@ -1446,7 +1450,7 @@ is never edited in place: the original is kept as
 **Purpose:** Suggest DDFacet NCPU, chunk size and channel step from a memory budget.
 
 **Kind:** memory plan  
-**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.28`  
+**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.29`  
 **Command:** inline Python  
 
 ### Description
@@ -1550,7 +1554,7 @@ ddfacet-target:
 **Purpose:** Suggest killMS NCPU, chunk size and solution interval from a memory budget.
 
 **Kind:** memory plan  
-**Image:** `ghcr.io/tmolteno/killms:v3.15.36`  
+**Image:** `ghcr.io/tmolteno/killms:v3.15.37`  
 **Command:** inline Python  
 
 ### Description
@@ -1644,7 +1648,7 @@ killms-target:
 **Purpose:** Pick the reference antenna from flag fraction and distance to the array centre.
 
 **Kind:** python-code  
-**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.28`  
+**Image:** `ghcr.io/tmolteno/ddfacet:v0.16.29`  
 **Command:** inline Python  
 
 ### Description
