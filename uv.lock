@@ -180,7 +180,7 @@ wheels = [
 
 [[package]]
 name = "dde-cargo"
-version = "0.3.33"
+version = "0.3.34"
 source = { editable = "." }
 dependencies = [
     { name = "pyparsing" },

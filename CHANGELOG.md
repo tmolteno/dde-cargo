@@ -10,6 +10,37 @@ DDFacet's `CHANGES.md` and commit history, killMS's commit history, and
 
 ## [Unreleased]
 
+## [0.3.34] - 2026-12-09
+
+### Container images
+
+- DDFacet `ghcr.io/tmolteno/ddfacet:v0.16.29` → `v0.16.30`.
+- killMS `ghcr.io/tmolteno/killms:v3.15.37` → `v3.15.38`.
+- Image pins are those of the cabs synced from meerkat_imaging, equal to the latest upstream tags.
+
+### DDFacet
+
+#### `v0.16.30` (2026-12-09)
+- degrid: the kernel is the ddfacet-degrid crate; the C-ABI capsules are gone (#191) (`8ba00aea`)
+
+### killMS
+
+#### `v3.15.38` (2026-12-09)
+- predict: the model kernel links ddfacet-degrid; the C-ABI capsules are gone (DDFacet#191) (`9627540`)
+- tests: the TestBasisGridParity fixes stayed out of 9627540 -- needs_v3 leftover, and the per-band weights refusal rebuilt for the crate kernel (dropped rows, real slots, the kernel's 'channels' message) (`67201c0`)
+
+### Cab changes (meerkat_imaging)
+
+meerkat_imaging `6b771bd` → `fd4613a`:
+
+- Image pin updates only.
+
+### Packaging
+
+- Package version bumped from `0.3.33` to `0.3.34`.
+- Cabs and schemas synced from `meerkat_imaging/cabs` (`invoke sync`).
+- Changelog generated from the `../DDFacet` and `../killMS` commit history and meerkat_imaging's cab history.
+
 ## [0.3.33] - 2026-12-08
 
 ### Container images
@@ -1438,7 +1469,8 @@ meerkat_imaging `529047a` → `76ccf43`:
   plus the `ddfacet-memory-plan` and `killms-memory-plan` cabs.
 - PyPI trusted publishing (OIDC) on `vX.Y.Z` tags.
 
-[Unreleased]: https://github.com/tmolteno/dde-cargo/compare/v0.3.33...HEAD
+[Unreleased]: https://github.com/tmolteno/dde-cargo/compare/v0.3.34...HEAD
+[0.3.34]: https://github.com/tmolteno/dde-cargo/compare/v0.3.33...v0.3.34
 [0.3.33]: https://github.com/tmolteno/dde-cargo/compare/v0.3.32...v0.3.33
 [0.3.32]: https://github.com/tmolteno/dde-cargo/compare/v0.3.31...v0.3.32
 [0.3.31]: https://github.com/tmolteno/dde-cargo/compare/v0.3.30...v0.3.31

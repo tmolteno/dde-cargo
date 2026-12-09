@@ -81,7 +81,7 @@ vars:
       name: killms
       # Pin this to whatever the recipe's killMS step uses (tools/check-pins.py).  The plan itself needs only numpy
       # and casacure.
-      version: v3.15.37
+      version: v3.15.38
 
 cabs:
     killms-memory-plan:
