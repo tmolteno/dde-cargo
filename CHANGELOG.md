@@ -10,6 +10,41 @@ DDFacet's `CHANGES.md` and commit history, killMS's commit history, and
 
 ## [Unreleased]
 
+## [0.3.35] - 2026-12-09
+
+### Container images
+
+- DDFacet `ghcr.io/tmolteno/ddfacet:v0.16.30` → `v0.16.31`.
+- killMS `ghcr.io/tmolteno/killms:v3.15.38` → `v3.15.39`.
+- Image pins are those of the cabs synced from meerkat_imaging, equal to the latest upstream tags.
+
+### DDFacet
+
+#### `v0.16.31` (2026-12-09)
+- rust/Cargo.lock: ddfacet-degrid 0.16.30 -- the release commit c892be82 missed the workspace lock (`64e9d417`)
+- the degrid kernel crate lives in tmolteno/ddfacet-degrid now (`cff9afb0`)
+- TestCrateVersion: the pin lag between invoke bump and invoke release is expected (`a43413d2`)
+- the Python-free core moved to ddfacet-degrid; this tree keeps the pyo3 layer (v0.16.31) (`5de0f644`)
+- documented: the v0.16.30 image's gridding output is not bit-identical to v0.16.29's at float32 epsilon; accepted, with the A/B evidence and the release-flow lesson (`b58a698f`)
+
+### killMS
+
+#### `v3.15.39` (2026-12-09)
+- rust/native: the degrid kernel crate's home is tmolteno/ddfacet-degrid (public) (`8f431d0`)
+- pins: ddfacet-degrid =0.16.31 -- the kernel must be the one the FROMed DDFacet shipped (`68e355b`)
+
+### Cab changes (meerkat_imaging)
+
+meerkat_imaging `fd4613a` → `334b0a1`:
+
+- Image pin updates only.
+
+### Packaging
+
+- Package version bumped from `0.3.34` to `0.3.35`.
+- Cabs and schemas synced from `meerkat_imaging/cabs` (`invoke sync`).
+- Changelog generated from the `../DDFacet` and `../killMS` commit history and meerkat_imaging's cab history.
+
 ## [0.3.34] - 2026-12-09
 
 ### Container images
@@ -1469,7 +1504,8 @@ meerkat_imaging `529047a` → `76ccf43`:
   plus the `ddfacet-memory-plan` and `killms-memory-plan` cabs.
 - PyPI trusted publishing (OIDC) on `vX.Y.Z` tags.
 
-[Unreleased]: https://github.com/tmolteno/dde-cargo/compare/v0.3.34...HEAD
+[Unreleased]: https://github.com/tmolteno/dde-cargo/compare/v0.3.35...HEAD
+[0.3.35]: https://github.com/tmolteno/dde-cargo/compare/v0.3.34...v0.3.35
 [0.3.34]: https://github.com/tmolteno/dde-cargo/compare/v0.3.33...v0.3.34
 [0.3.33]: https://github.com/tmolteno/dde-cargo/compare/v0.3.32...v0.3.33
 [0.3.32]: https://github.com/tmolteno/dde-cargo/compare/v0.3.31...v0.3.32
