@@ -10,6 +10,39 @@ DDFacet's `CHANGES.md` and commit history, killMS's commit history, and
 
 ## [Unreleased]
 
+## [0.3.36] - 2026-12-10
+
+### Container images
+
+- DDFacet `ghcr.io/tmolteno/ddfacet:v0.16.31` → `v0.16.32`.
+- killMS `ghcr.io/tmolteno/killms:v3.15.39` → `v3.15.40`.
+- Image pins are those of the cabs synced from meerkat_imaging, equal to the latest upstream tags.
+
+### DDFacet
+
+#### `v0.16.32` (2026-12-10)
+- Freq-DegridFallback: error makes a basis-predict fallback raise instead of logging; the degrid mode is logged when it changes (meerkat_imaging#57) (`97f3d1c9`)
+- pins: ddfacet-degrid =0.16.32 (published from tmolteno/ddfacet-degrid) (`8f7d9c36`)
+
+### killMS
+
+#### `v3.15.40` (2026-12-10)
+- PredictBasisPerChanFallback: error makes a per-channel basis fallback raise instead of logging (meerkat_imaging#57) (`0e6cae3`)
+- test: the TestBasisGridParity fallback stub sets GD (`0e55865`)
+- pins: ddfacet-degrid =0.16.32 (published from tmolteno/ddfacet-degrid) (`3a44502`)
+
+### Cab changes (meerkat_imaging)
+
+meerkat_imaging `334b0a1` → `ddea599`:
+
+- Image pin updates only.
+
+### Packaging
+
+- Package version bumped from `0.3.35` to `0.3.36`.
+- Cabs and schemas synced from `meerkat_imaging/cabs` (`invoke sync`).
+- Changelog generated from the `../DDFacet` and `../killMS` commit history and meerkat_imaging's cab history.
+
 ## [0.3.35] - 2026-12-09
 
 ### Container images
@@ -1504,7 +1537,8 @@ meerkat_imaging `529047a` → `76ccf43`:
   plus the `ddfacet-memory-plan` and `killms-memory-plan` cabs.
 - PyPI trusted publishing (OIDC) on `vX.Y.Z` tags.
 
-[Unreleased]: https://github.com/tmolteno/dde-cargo/compare/v0.3.35...HEAD
+[Unreleased]: https://github.com/tmolteno/dde-cargo/compare/v0.3.36...HEAD
+[0.3.36]: https://github.com/tmolteno/dde-cargo/compare/v0.3.35...v0.3.36
 [0.3.35]: https://github.com/tmolteno/dde-cargo/compare/v0.3.34...v0.3.35
 [0.3.34]: https://github.com/tmolteno/dde-cargo/compare/v0.3.33...v0.3.34
 [0.3.33]: https://github.com/tmolteno/dde-cargo/compare/v0.3.32...v0.3.33

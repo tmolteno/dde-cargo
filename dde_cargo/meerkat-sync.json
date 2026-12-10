@@ -1,9 +1,9 @@
 {
-  "meerkat_imaging_commit": "334b0a1d0093bd9507f4dff11f77e3b566c890fb",
+  "meerkat_imaging_commit": "ddea599c4376ceace5e4df65085728e0236ab05c",
   "files": {
-    "ddfacet.yml": "c0f9711538fddc81f6e2bfc7982e0fe80c28956cd7bbb6d48975398f85052368",
-    "ddfacet-memory-plan.yml": "3a6917669f23b9746b9397bf98fd452c719d76c657d9ed3c0fad266e206a4f5c",
-    "killms-memory-plan.yml": "8c9332c66eaa7cfa160be510bb12aacae9bd834889a03b8a9dc350a134773d3b",
+    "ddfacet.yml": "6931826914eeeba3b2da9fe7f2fc4a423ce63d2a649e47942399cd6ba2667f28",
+    "ddfacet-memory-plan.yml": "2ffcd43bd165b8a1d9de9a3e247da611d736ef7d3ae1531a4c1adb6e311e6061",
+    "killms-memory-plan.yml": "d4e03ca064fd53b0c60baa761026013fc8d047d1d9a31d85cb9e8cd9fc057b5f",
     "ddfacet_stimela_inputs_schema.yml": "aaac852bea9c33e5793154ee7b5177bf88e38e51742a590975afabfce1d209d7",
     "killms_stimela_schema.yml": "f0bd70ec7ec30cb225bb5e4b5e3c78c110fa89933d47185658cb42e22a4b175d",
     "pick-reference-ant.yml": "bda8d3a602e65628a405f50cbe38cdfc2c5c112073099ded847ed63353be8117"
