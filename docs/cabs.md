@@ -412,7 +412,7 @@ solutions applied.  `ddfacet-memory-plan` can choose `Parallel.NCPU`,
 </details>
 
 <details>
-<summary><code>Freq</code> (5 parameters)</summary>
+<summary><code>Freq</code> (6 parameters)</summary>
 
 *Frequency and channel handling.*
 
@@ -423,6 +423,7 @@ solutions applied.  `ddfacet-memory-plan` can choose `Parallel.NCPU`,
 | `Freq.NBand` | `int` | no | — | Number of image bands for gridding. (Default: 1) |
 | `Freq.NDegridBand` | `int` | no | — | Number of image bands for degridding. 0 means degrid each channel. (Default: 0) |
 | `Freq.DegridMode` | `str` | no | — | How the predict renders the model spectrum. band: the model is rendered at each degrid band centre (piecewise constant per band, as always). basis: the model's spectral basis images are weighted per visibility channel, so the predicted spectrum is exact (needs a model machine that provides GiveModelBasis, i.e. HMP; otherwise falls back to band with a log line). The degrid band blocks (NDegridBand) are unchanged. (Default: band; ddfacet >= the meerkat_imaging#52 release -- no default here, so older images are never passed it) Choices: `band`, `basis` |
+| `Freq.DegridFallback` | `str` | no | — | What to do when --Freq-DegridMode basis cannot be honoured (the model machine has no spectral basis, or GiveModelBasis refuses) or a later MaskSquare / fixed model image reverts to band: warn logs the reason and predicts with the band model, error raises. An empty model never raises. (Default: warn; ddfacet >= v0.16.32 -- no default here, so older images are never passed it) Choices: `warn`, `error` |
 
 </details>
 
@@ -957,13 +958,14 @@ as the cab pin; the memory-plan cab's image follows the killMS pin.
 </details>
 
 <details>
-<summary><code>Other parameters</code> (4 parameters)</summary>
+<summary><code>Other parameters</code> (5 parameters)</summary>
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `FreqInterp` | `str` | no | — | Pre-applied beam per channel: nearest node (as always) or linear interpolation between the NChanBeamPerMS nodes with DDFacet's weights (meerkat_imaging#52; killms >= that release).  No default, so older images are never passed it. Choices: `nearest`, `linear` |
 | `PredictBasisGrids` | `bool` | no | `True` | Keep the facets' model grids as the model's few spectral basis grids (NB per flux facet) instead of one per degrid band (NChanSols per facet): the same model visibilities, NB/NChanSols of the memory.  0 forces the per-band grids (killMS#70; killms-memory-plan plans the grids from the same value). |
 | `PredictBasisPerChan` | `bool` | no | — | With PredictBasisGrids, evaluate the model's spectral-basis weights at every visibility channel (DDFacet's per-channel basis degrid) instead of once per NChanSols chunk, so the solve's model spectrum matches DDFacet's Freq.DegridMode basis (meerkat_imaging#52; killms >= that release).  No default, so older images are never passed it. |
+| `PredictBasisPerChanFallback` | `str` | no | — | What to do when PredictBasisPerChan cannot be honoured (the model has no spectral basis, or the per-channel weights are unavailable): warn logs the reason and predicts per NChanSols chunk, error raises.  An empty model never raises. (Default: warn; killms >= v3.15.40.  No default here, so older images are never passed it.) Choices: `warn`, `error` |
 | `parset` | `File` | no | — | Name of parset to load parameters from (default is to start with global default settings.) |
 
 </details>

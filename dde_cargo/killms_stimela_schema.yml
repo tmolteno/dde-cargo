@@ -91,6 +91,16 @@ PredictBasisPerChan:
     With PredictBasisGrids, evaluate the model's spectral-basis weights at every visibility channel (DDFacet's per-channel
     basis degrid) instead of once per NChanSols chunk, so the solve's model spectrum matches DDFacet's Freq.DegridMode basis
     (meerkat_imaging#52; killms >= that release).  No default, so older images are never passed it.
+PredictBasisPerChanFallback:
+  dtype: str
+  required: false
+  choices:
+    - warn
+    - error
+  info: >-
+    What to do when PredictBasisPerChan cannot be honoured (the model has no spectral basis, or the per-channel weights
+    are unavailable): warn logs the reason and predicts per NChanSols chunk, error raises.  An empty model never raises.
+    (Default: warn; killms >= v3.15.40.  No default here, so older images are never passed it.)
 ThSolve:
   dtype: str
   required: false

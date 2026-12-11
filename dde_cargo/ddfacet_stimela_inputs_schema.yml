@@ -593,6 +593,14 @@ Freq:
       here, so older images are never passed it)'
     required: false
     choices: [band, basis]
+  DegridFallback:
+    info: 'What to do when --Freq-DegridMode basis cannot be honoured (the model machine
+      has no spectral basis, or GiveModelBasis refuses) or a later MaskSquare / fixed
+      model image reverts to band: warn logs the reason and predicts with the band model,
+      error raises. An empty model never raises. (Default: warn; ddfacet >= v0.16.32 --
+      no default here, so older images are never passed it)'
+    required: false
+    choices: [warn, error]
 DDESolutions:
   DDSols:
     info: Name of the DDE solution file
