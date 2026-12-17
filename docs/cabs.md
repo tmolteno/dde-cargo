@@ -1486,7 +1486,7 @@ pre-created as an existing file.
 ### Inputs
 
 <details>
-<summary><code>Inputs</code> (24 parameters)</summary>
+<summary><code>Inputs</code> (25 parameters)</summary>
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -1512,7 +1512,8 @@ pre-created as an existing file.
 | `DegridGroup` | `int` | no | — | the --Facets-DegridGroup the DDFacet step will run with (DDFacet#148: the degrid builds and frees the model grids in groups of this many facets, at most 2x alive, so the later major cycles stop growing; 0 = cache every flux facet's grid).  Unset (the default): the image's own default, read from its parset (v0.16.16 has no such option, so 0 and the plan is unchanged; a release with #148 defaults to 16).  Only the prediction uses it, the plan emits no flag for it |
 | `Margin` | `float` | no | `1.25` | safety factor on the predicted peak before it is compared with RamGB |
 | `Prefer` | `str` | no | `fidelity` | 'fidelity' keeps the full band while any chunk length fits; 'speed' takes the largest chunk first and subsamples the band if it must Choices: `fidelity`, `speed` |
-| `AllowLowMemOptions` | `bool` | no | `True` | the DDFacet image accepts --Data-Prefetch and --Facets-PSFPass (DDFacet#145 / #146; DDFacet >= v0.16.16, the image this cab is pinned to).  True (the default): the search may use PSFPass separate, then Prefetch 0 (in that order, before shrinking ChunkHours), for as many of them as the model has a fitted saving coefficient (and PSFPass separate only at the PSFOversize it was fitted at).  False: the plan never chooses or emits them; set it for a DDFacet image older than v0.16.16 |
+| `AllowLowMemOptions` | `bool` | no | `False` | the DDFacet image accepts --Data-Prefetch and --Facets-PSFPass (DDFacet#145 / #146; DDFacet >= v0.16.16, the image this cab is pinned to).  False is the default since 2026-12-18 until the coefficients are re-measured on the current DDFacet (meerkat_imaging#78); a run that only fits with an option then fails preflight.  True: the search may use PSFPass separate, then Prefetch 0 (in that order, before shrinking ChunkHours), for as many of them as the model has a fitted saving coefficient (and PSFPass separate only at the PSFOversize it was fitted at).  False: the plan never chooses or emits them (also required for a DDFacet image older than v0.16.16) |
+| `AllowChanStep` | `bool` | no | `False` | false (the default): ChanStep is always 1; when no ChanStep-1 plan fits RamGB at Margin the step fails (plan JSON written with fits=false) instead of subsampling the band.  True: the search may raise --Selection-ChanStep when nothing fits at 1, which makes DDFacet image every Nth channel and DISCARD (N-1)/N of the data (noise up by sqrt(N)); the plan prints a WARNING.  Set it only when losing the data is acceptable |
 | `PlanOut` | `File` | no | `ddfacet-memory-plan.json` | where to write the plan, as JSON |
 
 </details>

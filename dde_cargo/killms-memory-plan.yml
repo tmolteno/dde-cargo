@@ -587,8 +587,10 @@ cabs:
 
             def ddf_peak(model, pad2, nfacets, nband, rows_chunk, nchan, nant, beam_nband, mode="HMP", step="initial",
                          prefetch=1, psfpass="joint", psf_oversize=None, degrid_group=0, ndegrid=None, psf_prefetch_off=False):
-                """Predicted max RSS of DDF.py, GB (1e9 B), and the per-term breakdown (model form D, design section 6).
+                """Predicted max RSS of DDF.py, GB (1e9 B), and the per-term breakdown (model form E, design sections 6 and 16).
                 step: target (the ddfacet-target Clean on grid facets), initial (baseline), finalize or corrected.
+                Form E adds "SF" (finalize) and "ST" (target): SF * pad2 * 16e-9 / ST * pad2 * 16e-9 (X1a unit), the image-size dependence of
+                those steps' peaks; a model without them (form D) is evaluated as before.
                 prefetch / psfpass: DDFacet's --Data-Prefetch (1 = default) and --Facets-PSFPass (joint = default), DDFacet#145 / #146.
                 Prefetch 0 adds the model's "P0" term (P0 * rows_chunk * nchan * 16e-9, the X3 unit; fitted negative: one chunk's buffers
                 less, in every pass).  PSFPass separate takes the PSF machine out of the FIRST pass only: that pass drops by PS * pad2 *
@@ -644,6 +646,10 @@ cabs:
                 m = (mode or "HMP").upper()
                 if m in ("SSD2", "SSD3"):
                     terms["mode=" + m] = c.get("mode=" + m, 0.0)
+                if step == "finalize" and "SF" in c:
+                    terms["SF"] = c["SF"] * x1
+                if step == "target" and "ST" in c:
+                    terms["ST"] = c["ST"] * x1
                 if step in ("target", "finalize", "corrected"):
                     terms["step=" + step] = c.get("step=" + step, 0.0)
                 return float(sum(terms.values())), terms
@@ -1132,7 +1138,7 @@ cabs:
 
             def plan_ddf(model, GD, ms, ram_gb, margin=1.25, step="initial", mode=None,
                          chunk_choices=(4.0, 2.0, 1.0, 0.5), prefer="fidelity", chan_steps=(1, 2, 3, 4, 5, 6, 8, 10, 16, 20),
-                         proxy_nodes=0, kms=None, allow_lowmem=False, degridgroup=None, psf_noprefetch=None):
+                         proxy_nodes=0, kms=None, allow_lowmem=False, degridgroup=None, psf_noprefetch=None, allow_chanstep=False):
                 """Search ChunkHours x ChanStep for the largest ChunkHours whose predicted peak x margin fits ram_gb.
 
                 step: target | initial | finalize | corrected, or "clustered" = the largest of initial / finalize / corrected
@@ -1141,7 +1147,10 @@ cabs:
                 prefer 'fidelity' (default): the band stays whole while any chunk length fits at ChanStep 1; only if none
                 does, ChanStep is raised to the smallest value at which one fits, and the largest chunk at that ChanStep is
                 taken.  prefer 'speed': the largest chunk wins even if it costs band (the smallest ChanStep that fits that
-                chunk is used).  Memory is flat in NCPU (phase 1), so NCPU is not part of the search.
+                chunk is used).  allow_chanstep (default False): only ChanStep 1 is searched (chan_steps is reduced to (1,)), so a budget that
+                nothing fits at ChanStep 1 returns None: --Selection-ChanStep N makes DDFacet image every Nth channel and discard (N-1)/N of the
+                data (measured: ChanStep 3 raised the image noise sqrt(3)x while saving a few percent of the peak), so that is the user's explicit
+                choice.  True: chan_steps is searched as given (the raise-ChanStep fallback above).  Memory is flat in NCPU (phase 1), so NCPU is not part of the search.
                 Returns (best or None, every combination tried, {step: (nfacets, sum pad^2)}); an entry is dict(chunk_hours,
                 chan_step, nchan, rows_chunk, peak_gb, planned_gb, fits, limit_step, by_step).
                 kms: None, or dict(ndegrid=NChanSols[, nb=planes per flux facet of the basis grids (killMS#70; None = one per degrid band, the
@@ -1165,6 +1174,8 @@ cabs:
                 psf_noprefetch: None = probe the DDFacet in use (psf_prefetch_off: PR #152, the PSF pass of PSFPass separate has no prefetch), or the
                 value the step knows; each entry carries psf_prefetch_off."""
                 import copy
+                if not allow_chanstep:
+                    chan_steps = (1,)
                 steps = CLUSTERED if step == "clustered" else (step,)
                 geoms, pads_by = {}, {}
                 for st in steps:
@@ -1230,9 +1241,9 @@ cabs:
             exec(compile(_LIB_SOURCE, "memplan_lib.py", "exec"), L.__dict__)
             _MODEL_JSON = r'''{
               "schema": 2,
-              "ddf_form": "D",
-              "source_note": "kMS: phase 6 (2026-11-09/11), killms v3.15.15 (killMS#46): 10 frozen-set solves on spark (tools/memplan-runs-p6.tsv), the NGC 7541 TChunk 0.5/0.25 A/B and the NGC 7541 512-channel pipeline solve NPix 3773 on sparkB (NPix 3675 left out: its model is gone, so its facets with flux could not be recounted); geometry is each solve's own tessellation (parset + NodesFile + FacetCentres, memplan-kms-geom.py --kms), facets with flux by killMS's own test (a model pixel > 0 at a degrid band where the facet's spatial weight is non-zero; 12.6); XS held at the phase-5 value (no SSD data); XW (W-term kernels, memplan_lib.cf_bytes) held at 1",
-              "fitted": "2026-10-22",
+              "ddf_form": "E",
+              "source_note": "DDF: #78 refit 2026-12-18 on DDFacet v0.16.33, 72 points of the 62-row sweep (p1+p2+p5+p5b specs, frozen p63 fast + real sets, docker on schmalzburg, research/memplan-p7-runs.tsv), form E (finalize/target x X1a); x86 #63 points not used (October versions); P0/P0F/PS/PL/PLG carried over from v0.16.18 (section 13-15), not re-measured. Known gap: the NBand slope comes from fast-size rows only; J0040 corrected NBand 8 (19.7 GB) is under-predicted by ~21 %. kMS: phase 6 (2026-11-09/11), killms v3.15.15 (killMS#46): 10 frozen-set solves on spark (tools/memplan-runs-p6.tsv), the NGC 7541 TChunk 0.5/0.25 A/B and the NGC 7541 512-channel pipeline solve NPix 3773 on sparkB (NPix 3675 left out: its model is gone, so its facets with flux could not be recounted); geometry is each solve's own tessellation (parset + NodesFile + FacetCentres, memplan-kms-geom.py --kms), facets with flux by killMS's own test (a model pixel > 0 at a degrid band where the facet's spatial weight is non-zero; 12.6); XS held at the phase-5 value (no SSD data); XW (W-term kernels, memplan_lib.cf_bytes) held at 1",
+              "fitted": "2026-12-18",
               "metric": "maxrss",
               "units": "GB = 1e9 B of peak max RSS of the DDF.py / kMS.py process",
               "generated_by": "tools/memplan-fit.py --write-model",
@@ -1247,48 +1258,77 @@ cabs:
                 "kms_x86_roots": [],
                 "ddf_runs": [
                   {
-                    "file": "research/memplan-p1-runs.tsv",
-                    "sha256": "5a84066ae97cf4cb"
-                  },
-                  {
-                    "file": "research/memplan-p2-runs.tsv",
-                    "sha256": "d15598bb98ac0261"
-                  },
-                  {
-                    "file": "research/memplan-p5-runs.tsv",
-                    "sha256": "fa5726570ac1f9a9"
+                    "file": "research/memplan-p7-runs.tsv",
+                    "sha256": "f32e677a8566cf93"
                   }
                 ],
-                "ddf_x86_roots": [
-                  "p63-seeds",
-                  "p63-pilot",
-                  "p63-sweep"
-                ],
+                "ddf_x86_roots": [],
                 "ddf_x86_geom": {
                   "file": "memplan-x86-geom.tsv",
                   "sha256": "1d10685261074ac2",
-                  "points_filled": 141
+                  "points_filled": 0
                 }
               },
               "kms_fitted": "2026-11-11",
+              "kms": {
+                "coefficients": {
+                  "a": 2.9524906877122743,
+                  "X1c": 18.621403341551,
+                  "X2n": 1.0,
+                  "XS": 734.8050773808027,
+                  "XW": 1.0,
+                  "XC": 8.5
+                },
+                "features": {
+                  "a": "constant floor (GB)",
+                  "X1c": "rows of the largest --TChunk chunk (memplan_lib.chunk_rows(times, TChunk)) * nchan, times 8e-9: one chunk's data, flags, weights and the two predict buffers (killMS >= v3.15.15, killMS#46)",
+                  "X2n": "nplanes * sum of NpixFacetPadded^2 over the facets that hold model flux (a model pixel > 0 at a degrid band where the facet's spatial weight is non-zero: memplan_lib.dico_facet_stats), times 8e-9: the predict's per-facet model grids (complex64; killMS keeps them only for facets with flux).  nplanes = NB, the DicoModel's distinct spectral functions (memplan_lib.model_basis_nb: 3 for the nspline production models), with killMS >= the release of killMS#70 and PredictBasisGrids on (the default); NDegridBand (= NChanSols: kMS.py sets Freq.NDegridBand from it) when PredictBasisGrids is 0, the model has no basis (SSD) or NB >= NChanSols.  FIXED at 1.0 (2026-12, killMS#70): the grids are exactly nplanes * pad2_nz * 8 B (killMS logs 'Model grids: ... X GB': 5.52 GB for 40 flux facets x 3 planes, 16.97 GB for 119 x 3, as computed); the 1.363 this term had was fitted on pre-#70 band-mode runs and absorbed the CF arrays now in XC, the band cube now explicit in the cf_init phase, and the setup order",
+                  "XS": "[sky model is SSD] * NPix^2 * 1e-9: an SSD DicoModel is a dense image (Comp Vals, nterms x NPix x NPix) that the predict expands, so its cost follows the image size (HMP models are sparse pixel lists)",
+                  "XW": "the W-term kernels, GB: memplan_lib.cf_bytes(padded facet sizes, Cell, max |w|, top channel frequency, CF-Support, CF-Nw, CF-OverS) / 1e9 -- CF-Nw W-planes and conjugates, plane i complex64 (Sup_i * OverS)^2, Sup_i up to where the kernel of max |w| over the padded facet falls to 1e-3 (DDFacet ModCF.InitW; exact against DDFacet's kernels and the NGC 7541 tracemalloc profile).  Over EVERY facet in the cf_init phase, over the facets with flux only (cf_gb_flux) in the solve phase: killMS#70 releases the empty facets' CFs before it cuts any grid",
+                  "XC": "the CF arrays that are not W planes -- Sphe and InvSphe (float32) and the spatial-weight box -- 8.5 B per padded pixel: XC * sum of NpixFacetPadded^2 * 1e-9, over every facet in the cf_init phase and over the flux facets in the solve phase (all alive while the grids are cut; the solve keeps only Sphe, 4 B/px, afterwards: conservative).  FIXED, measured from killMS's own log of what it frees: 6.20 GB for 101 empty facets (5.18 GB beyond their W planes over 6.10e8 px = 8.49 B/px) and 1.35 GB for 22 (8.46 B/px)"
+                },
+                "npoints": 13,
+                "underdetermined": false,
+                "fixed_terms": {
+                  "XS": 734.8050773808027,
+                  "XW": 1.0,
+                  "X2n": 1.0,
+                  "XC": 8.5
+                },
+                "dropped_terms": [],
+                "basis_update": {
+                  "date": "2026-12-03",
+                  "what": "hand-set for killMS#70 (spectral-basis facet grids, two-phase setup), NOT a refit: X2n 1.363 -> 1.0 (fixed, the grid bytes are exact), XC = 8.5 added (fixed), peak = max(cf_init, solve) over two phases (memplan_lib.kms_peak), band cube explicit.  a (2.95), X1c (18.62) and XS are the pre-#70 fit, unchanged.",
+                  "check": "target_1 of mergA_tim, 7875 px, 141 facets, NChanSols 20 (host-used GB, ~2.9 GB baseline): basis default model setup 18.8 / full solve 25.9, basis converged model setup 30.2, band default model setup 53.2; see research/data/kms-mem-36/README.md and tests/test_memplan_kms.py",
+                  "refit": {
+                    "date": "2026-12-07",
+                    "what": "the basis-mode solve phase now charges one band cube of predict residue (ndegrid * npol * cube_npix^2 * 4 B) whenever rows are loaded, as the band-mode solve already did.  That is the refit this block used to ask for: the full-solve profiles at 7875 px are exactly the cube-free solve terms plus one cube (25.24 GB net measured against 18.77 without it on the default DI model, 40.2 against 35.06 on the converged one), and on the 1875 px legs the same rule is 7-9 % over their 0.28 GB cube, so the term has the right scaling and its bytes are exact.  a (2.95), X1c (18.62), X2n (1.0), XC (8.5), XW (1.0) and XS are unchanged.",
+                    "runs": "research/data/kms-timing-70/ (2026-12-07): the band-vs-basis whole-solve pair on spark (arm64, NCPU 20) and the TChunk legs on spark and schmalzburg (x86, NCPU 12, the kms-ncomp-48 harness), plus the converged-model full solve's host profile from the O3yDk queue sampler on spark (43.1 GB).  The whole-solve timing the pair was cut for: basis 203-207 s against band 267-269 s (the setup cuts 3 grids instead of 20 and wins over the basis degrid's extra work), and 31.4-31.8 GB against 62.4-62.6 GB of tree memory.",
+                    "residuals": "every full-solve point is within 9 % of the prediction: 7875 px default basis 25.24 net measured / 23.72 predicted (NCPU 20) and 23.0 / 23.72 (NCPU 12), converged 40.2 / 40.08, default band 55.1 / 54.96; 1875 px basis 7.52-7.64 / 8.20 and band 9.7 / 10.38.  Before the refit the basis full solves were 18-26 % low and the 1.25 margin only just covered them.",
+                    "still_open": "the coefficients are still the pre-#70 fit plus fixed exact terms, not a least-squares refit on basis-mode runs; the pre-#70 band-mode points (tools/memplan-runs-p6.tsv) describe the old setup order and cannot be fitted with this structure.  chunk_rows(times, TChunk) can also disagree with the reader chunk a run actually holds (killMS kept a 170190-row chunk at TChunk 0.25/0.5/1.0 on these MSs and the peak was flat to 1 %): when they disagree, the run's own 'Reading rows' log lines are what it holds.  Do not regenerate this file with memplan-fit.py --write-model from the p6 runs: it would restore X2n 1.363 and drop XC"
+                  }
+                }
+              },
               "ddf": {
                 "coefficients": {
-                  "a": 1.65320261261094,
-                  "X1a": 6.926467212457343,
-                  "X1b": 1.3481707237466818,
-                  "X3": 6.367026334441284,
-                  "X4b": 1153.5725630276554,
-                  "X4c": 439.3465588376699,
+                  "a": 2.227989089941015,
+                  "X1a": 5.590083611637755,
+                  "X1b": 0.8293991025904166,
+                  "X3": 2.1105456238831164,
+                  "X4b": 200.95982322386365,
+                  "X4c": 76.15200667690726,
+                  "mode=SSD2": 4.175323650525419,
+                  "mode=SSD3": 4.891683014960117,
+                  "step=target": 0.17659721975893655,
+                  "step=finalize": 0.07107519880544058,
+                  "step=corrected": -0.4471433864069595,
+                  "SF": -4.057692797360655,
+                  "ST": 0.5658286017125496,
                   "P0": -0.6135809358465611,
                   "P0F": -2.535058077050265,
                   "PS": -2.89685950124458,
                   "PL": -1.4941395652375902,
-                  "PLG": -4.815879756738058,
-                  "mode=SSD2": 7.440557301556507,
-                  "mode=SSD3": 5.124512257042504,
-                  "step=target": 5.036426414047182,
-                  "step=finalize": -2.949683576311721,
-                  "step=corrected": -0.7556531798652627
+                  "PLG": -4.815879756738058
                 },
                 "features": {
                   "a": "constant floor (GB)",
@@ -1298,19 +1338,24 @@ cabs:
                   "X4b": "Beam.NBand * NA * nfacets, times 8e-9: beam Jones cubes, one per beam band (no channel axis); 0 with the beam off",
                   "X4c": "[step == corrected] * NA * nfacets * nchan, times 8e-9 (beam on): the corrected step's per-channel, per-facet term",
                   "P0": "[Data.Prefetch == 0] * rows in one chunk * nchan, times 16e-9 (same unit as X3): the change in the peak when the next chunk is not prefetched (one chunk's buffers); negative = a saving, in every pass.  Hand-derived from the NGC 7541 A/B legs B'/P, section 13; not fitted by memplan-fit.py",
-                  "P0F": "[Facets.PSFPass == separate and the DDFacet in use runs the PSF pass without prefetch (DDFacet#151 / PR #152, v0.16.19)] * rows in one chunk * nchan, times 16e-9 (X3 unit): the change in the FIRST pass's PSF half (its peak) against PS with prefetch on, i.e. the Prefetch 0 level of that half; negative = a saving; replaces P0 in the first pass (with or without --Data-Prefetch 0, one saving, not two); the dirty half and the later cycles keep P0 only if --Data-Prefetch 0.  Valid at ddf.lowmem_fit.PSFOversize.  Hand-derived from the v0.16.18 PSF-half peaks, section 15; not fitted by memplan-fit.py",
                   "PS": "[Facets.PSFPass == separate] * sum over facets of NpixFacetPadded^2, times 16e-9 (same unit as X1a): the change in the FIRST pass's peak (the one that grids the PSF) when the PSF is gridded in a pass of its own; negative = a saving.  Steps that grid the PSF only (target, initial, corrected; not finalize).  Valid only at ddf.lowmem_fit.PSFOversize.  Hand-derived from legs B'/D and G16/G8 (first-pass max), section 13",
-                  "PL": "[Facets.PSFPass == separate] * sum over facets of NpixFacetPadded^2, times 16e-9 (same unit as X1a): the peak of the LATER major cycles, with NO model-grid grouping (Facets.DegridGroup 0, every flux facet's grid cached for the major cycle), relative to the joint first pass's peak.  With PSFPass separate the run's peak is the max of the first pass (PS) and the later cycles (PL, or PLG with grouping), so the planner adds the larger.  Hand-derived from legs B'/D/R, section 13; same PSFOversize caveat",
-                  "PLG": "[Facets.PSFPass == separate and Facets.DegridGroup K > 0] * sum over facets of NpixFacetPadded^2, times 16e-9 (X1a unit): the later major cycles' peak WITHOUT the model-grid cache, relative to the joint first pass.  The cache with grouping is added on top, physically: min(2K, nfacets) * (NDegridBand * 8 B * sum(pad^2)/nfacets) (at most 2K grids alive, one mean-sized grid each), and the later-cycle peak is capped at PL (never above the ungrouped one).  Used only when the DDFacet in use has Facets.DegridGroup (DDFacet#148, after v0.16.16).  Hand-derived from legs G8/G16, section 13 / 14",
                   "mode=SSD2": "1 for Deconv.Mode SSD2 (GB added)",
                   "mode=SSD3": "1 for Deconv.Mode SSD3 (GB added)",
                   "step=target": "1 for the ddfacet-target step, a Clean on grid facets (GB added; initial is the baseline)",
                   "step=finalize": "1 for the finalize step (GB added)",
-                  "step=corrected": "1 for the DD-corrected step (GB added)"
+                  "step=corrected": "1 for the DD-corrected step (GB added)",
+                  "SF": "[step == finalize] * sum over facets of NpixFacetPadded^2, times 16e-9 (same unit as X1a): the finalize step's image-size dependence on top of the constant step=finalize term (form E, v0.16.33)",
+                  "ST": "[step == target] * sum over facets of NpixFacetPadded^2, times 16e-9 (same unit as X1a): the ddfacet-target step's image-size dependence on top of the constant step=target term (form E, v0.16.33)",
+                  "P0F": "[Facets.PSFPass == separate and the DDFacet in use runs the PSF pass without prefetch (DDFacet#151 / PR #152, v0.16.19)] * rows in one chunk * nchan, times 16e-9 (X3 unit): the change in the FIRST pass's PSF half (its peak) against PS with prefetch on, i.e. the Prefetch 0 level of that half; negative = a saving; replaces P0 in the first pass (with or without --Data-Prefetch 0, one saving, not two); the dirty half and the later cycles keep P0 only if --Data-Prefetch 0.  Valid at ddf.lowmem_fit.PSFOversize.  Hand-derived from the v0.16.18 PSF-half peaks, section 15; not fitted by memplan-fit.py",
+                  "PL": "[Facets.PSFPass == separate] * sum over facets of NpixFacetPadded^2, times 16e-9 (same unit as X1a): the peak of the LATER major cycles, with NO model-grid grouping (Facets.DegridGroup 0, every flux facet's grid cached for the major cycle), relative to the joint first pass's peak.  With PSFPass separate the run's peak is the max of the first pass (PS) and the later cycles (PL, or PLG with grouping), so the planner adds the larger.  Hand-derived from legs B'/D/R, section 13; same PSFOversize caveat",
+                  "PLG": "[Facets.PSFPass == separate and Facets.DegridGroup K > 0] * sum over facets of NpixFacetPadded^2, times 16e-9 (X1a unit): the later major cycles' peak WITHOUT the model-grid cache, relative to the joint first pass.  The cache with grouping is added on top, physically: min(2K, nfacets) * (NDegridBand * 8 B * sum(pad^2)/nfacets) (at most 2K grids alive, one mean-sized grid each), and the later-cycle peak is capped at PL (never above the ungrouped one).  Used only when the DDFacet in use has Facets.DegridGroup (DDFacet#148, after v0.16.16).  Hand-derived from legs G8/G16, section 13 / 14"
                 },
-                "npoints": 217,
+                "npoints": 72,
                 "underdetermined": false,
-                "dropped_terms": [],
+                "dropped_terms": [
+                  "P0",
+                  "PS"
+                ],
                 "lowmem_fit": {
                   "PSFOversize": 1.5,
                   "legs": {
@@ -1470,45 +1515,6 @@ cabs:
                         "psf_half": 36.11
                       }
                     }
-                  }
-                }
-              },
-              "kms": {
-                "coefficients": {
-                  "a": 2.9524906877122743,
-                  "X1c": 18.621403341551,
-                  "X2n": 1.0,
-                  "XS": 734.8050773808027,
-                  "XW": 1.0,
-                  "XC": 8.5
-                },
-                "features": {
-                  "a": "constant floor (GB)",
-                  "X1c": "rows of the largest --TChunk chunk (memplan_lib.chunk_rows(times, TChunk)) * nchan, times 8e-9: one chunk's data, flags, weights and the two predict buffers (killMS >= v3.15.15, killMS#46)",
-                  "X2n": "nplanes * sum of NpixFacetPadded^2 over the facets that hold model flux (a model pixel > 0 at a degrid band where the facet's spatial weight is non-zero: memplan_lib.dico_facet_stats), times 8e-9: the predict's per-facet model grids (complex64; killMS keeps them only for facets with flux).  nplanes = NB, the DicoModel's distinct spectral functions (memplan_lib.model_basis_nb: 3 for the nspline production models), with killMS >= the release of killMS#70 and PredictBasisGrids on (the default); NDegridBand (= NChanSols: kMS.py sets Freq.NDegridBand from it) when PredictBasisGrids is 0, the model has no basis (SSD) or NB >= NChanSols.  FIXED at 1.0 (2026-12, killMS#70): the grids are exactly nplanes * pad2_nz * 8 B (killMS logs 'Model grids: ... X GB': 5.52 GB for 40 flux facets x 3 planes, 16.97 GB for 119 x 3, as computed); the 1.363 this term had was fitted on pre-#70 band-mode runs and absorbed the CF arrays now in XC, the band cube now explicit in the cf_init phase, and the setup order",
-                  "XS": "[sky model is SSD] * NPix^2 * 1e-9: an SSD DicoModel is a dense image (Comp Vals, nterms x NPix x NPix) that the predict expands, so its cost follows the image size (HMP models are sparse pixel lists)",
-                  "XW": "the W-term kernels, GB: memplan_lib.cf_bytes(padded facet sizes, Cell, max |w|, top channel frequency, CF-Support, CF-Nw, CF-OverS) / 1e9 -- CF-Nw W-planes and conjugates, plane i complex64 (Sup_i * OverS)^2, Sup_i up to where the kernel of max |w| over the padded facet falls to 1e-3 (DDFacet ModCF.InitW; exact against DDFacet's kernels and the NGC 7541 tracemalloc profile).  Over EVERY facet in the cf_init phase, over the facets with flux only (cf_gb_flux) in the solve phase: killMS#70 releases the empty facets' CFs before it cuts any grid",
-                  "XC": "the CF arrays that are not W planes -- Sphe and InvSphe (float32) and the spatial-weight box -- 8.5 B per padded pixel: XC * sum of NpixFacetPadded^2 * 1e-9, over every facet in the cf_init phase and over the flux facets in the solve phase (all alive while the grids are cut; the solve keeps only Sphe, 4 B/px, afterwards: conservative).  FIXED, measured from killMS's own log of what it frees: 6.20 GB for 101 empty facets (5.18 GB beyond their W planes over 6.10e8 px = 8.49 B/px) and 1.35 GB for 22 (8.46 B/px)"
-                },
-                "npoints": 13,
-                "underdetermined": false,
-                "fixed_terms": {
-                  "XS": 734.8050773808027,
-                  "XW": 1.0,
-                  "X2n": 1.0,
-                  "XC": 8.5
-                },
-                "dropped_terms": [],
-                "basis_update": {
-                  "date": "2026-12-03",
-                  "what": "hand-set for killMS#70 (spectral-basis facet grids, two-phase setup), NOT a refit: X2n 1.363 -> 1.0 (fixed, the grid bytes are exact), XC = 8.5 added (fixed), peak = max(cf_init, solve) over two phases (memplan_lib.kms_peak), band cube explicit.  a (2.95), X1c (18.62) and XS are the pre-#70 fit, unchanged.",
-                  "check": "target_1 of mergA_tim, 7875 px, 141 facets, NChanSols 20 (host-used GB, ~2.9 GB baseline): basis default model setup 18.8 / full solve 25.9, basis converged model setup 30.2, band default model setup 53.2; see research/data/kms-mem-36/README.md and tests/test_memplan_kms.py",
-                  "refit": {
-                    "date": "2026-12-07",
-                    "what": "the basis-mode solve phase now charges one band cube of predict residue (ndegrid * npol * cube_npix^2 * 4 B) whenever rows are loaded, as the band-mode solve already did.  That is the refit this block used to ask for: the full-solve profiles at 7875 px are exactly the cube-free solve terms plus one cube (25.24 GB net measured against 18.77 without it on the default DI model, 40.2 against 35.06 on the converged one), and on the 1875 px legs the same rule is 7-9 % over their 0.28 GB cube, so the term has the right scaling and its bytes are exact.  a (2.95), X1c (18.62), X2n (1.0), XC (8.5), XW (1.0) and XS are unchanged.",
-                    "runs": "research/data/kms-timing-70/ (2026-12-07): the band-vs-basis whole-solve pair on spark (arm64, NCPU 20) and the TChunk legs on spark and schmalzburg (x86, NCPU 12, the kms-ncomp-48 harness), plus the converged-model full solve's host profile from the O3yDk queue sampler on spark (43.1 GB).  The whole-solve timing the pair was cut for: basis 203-207 s against band 267-269 s (the setup cuts 3 grids instead of 20 and wins over the basis degrid's extra work), and 31.4-31.8 GB against 62.4-62.6 GB of tree memory.",
-                    "residuals": "every full-solve point is within 9 % of the prediction: 7875 px default basis 25.24 net measured / 23.72 predicted (NCPU 20) and 23.0 / 23.72 (NCPU 12), converged 40.2 / 40.08, default band 55.1 / 54.96; 1875 px basis 7.52-7.64 / 8.20 and band 9.7 / 10.38.  Before the refit the basis full solves were 18-26 % low and the 1.25 margin only just covered them.",
-                    "still_open": "the coefficients are still the pre-#70 fit plus fixed exact terms, not a least-squares refit on basis-mode runs; the pre-#70 band-mode points (tools/memplan-runs-p6.tsv) describe the old setup order and cannot be fitted with this structure.  chunk_rows(times, TChunk) can also disagree with the reader chunk a run actually holds (killMS kept a 170190-row chunk at TChunk 0.25/0.5/1.0 on these MSs and the peak was flat to 1 %): when they disagree, the run's own 'Reading rows' log lines are what it holds.  Do not regenerate this file with memplan-fit.py --write-model from the p6 runs: it would restore X2n 1.363 and drop XC"
                   }
                 }
               }

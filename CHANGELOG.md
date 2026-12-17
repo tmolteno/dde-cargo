@@ -10,6 +10,36 @@ DDFacet's `CHANGES.md` and commit history, killMS's commit history, and
 
 ## [Unreleased]
 
+## [0.3.39] - 2026-12-18
+
+### Container images
+
+- DDFacet `ghcr.io/tmolteno/ddfacet:v0.16.33` → `v0.16.33`.
+- killMS `ghcr.io/tmolteno/killms:v3.15.41` → `v3.15.41`.
+- Image pins are those of the cabs synced from meerkat_imaging, equal to the latest upstream tags.
+
+### DDFacet
+
+- Unchanged at `v0.16.33`.
+
+### killMS
+
+- Unchanged at `v3.15.41`.
+
+### Cab changes (meerkat_imaging)
+
+meerkat_imaging `291289c` → `f5426ba`:
+
+- #78: ChanStep > 1 in the DDFacet memory planner is an explicit opt-in (`cb79b29`)
+- #78: refit the DDFacet memory model on v0.16.33 (form E) (`6be4a78`)
+- #78: low-memory planner options off by default in both planners (`f5426ba`)
+
+### Packaging
+
+- Package version bumped from `0.3.38` to `0.3.39`.
+- Cabs and schemas synced from `meerkat_imaging/cabs` (`invoke sync`).
+- Changelog generated from the `../DDFacet` and `../killMS` commit history and meerkat_imaging's cab history.
+
 ## [0.3.38] - 2026-12-16
 
 ### Container images
@@ -1601,7 +1631,8 @@ meerkat_imaging `529047a` → `76ccf43`:
   plus the `ddfacet-memory-plan` and `killms-memory-plan` cabs.
 - PyPI trusted publishing (OIDC) on `vX.Y.Z` tags.
 
-[Unreleased]: https://github.com/tmolteno/dde-cargo/compare/v0.3.38...HEAD
+[Unreleased]: https://github.com/tmolteno/dde-cargo/compare/v0.3.39...HEAD
+[0.3.39]: https://github.com/tmolteno/dde-cargo/compare/v0.3.38...v0.3.39
 [0.3.38]: https://github.com/tmolteno/dde-cargo/compare/v0.3.37...v0.3.38
 [0.3.37]: https://github.com/tmolteno/dde-cargo/compare/v0.3.36...v0.3.37
 [0.3.36]: https://github.com/tmolteno/dde-cargo/compare/v0.3.35...v0.3.36
