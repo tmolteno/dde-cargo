@@ -845,6 +845,44 @@ HMP:
       0 = interpolating spline; the default 1 is what real-data tests support (Default: 1.0)'
     required: false
     dtype: float
+  IslandRefit:
+    info: 'After each HMP minor cycle, re-solve jointly all the coefficients of the existing
+      components of each mask island (fixed support, spline smoothness penalty, per-component
+      sign constraint) against the island''s whole response window and all bands, and
+      update the residual to match (Default: False)'
+    required: false
+    dtype: bool
+  IslandRefitNIter:
+    info: 'IslandRefit: maximum solver (FISTA) iterations per island (Default: 300)'
+    required: false
+    dtype: int
+  IslandRefitMinComp:
+    info: 'IslandRefit: skip islands with fewer component pixels than this (Default: 20)'
+    required: false
+    dtype: int
+  IslandRefitMaxPix:
+    info: 'IslandRefit: skip islands whose response window exceeds this many pixels (Default:
+      250000)'
+    required: false
+    dtype: int
+  IslandRefitNegShrink:
+    info: 'IslandRefit: coefficients held to a negative sign may only shrink toward zero,
+      never grow in magnitude (stops the refit absorbing noise into +/- neighbour pairs)
+      (Default: False)'
+    required: false
+    dtype: bool
+  IslandRefitDamp:
+    info: 'IslandRefit: proximal penalty 0.5 mu sum|c - c_old|^2 pulling the refit toward
+      the stored coefficients, mu = IslandRefitDamp times the mean diagonal of the data
+      term (like the smoothness lambda); 0 = off (Default: 0.0)'
+    required: false
+    dtype: float
+  IslandRefitFitMask:
+    info: 'IslandRefit: if > 0, fit the misfit only on the island''s own mask pixels grown
+      by this many pixels (binary dilation), instead of the whole response window; 0 =
+      whole window (Default: 0)'
+    required: false
+    dtype: int
   FluxMeasure:
     info: 'How HMP sets a component''s sign and size: intrinsic = from the beam-corrected
       (intrinsic) band-weighted mean at the peak; apparent = from the apparent band-weighted

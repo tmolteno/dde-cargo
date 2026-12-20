@@ -514,7 +514,7 @@ solutions applied.  `ddfacet-memory-plan` can choose `Parallel.NCPU`,
 </details>
 
 <details>
-<summary><code>HMP</code> (21 parameters)</summary>
+<summary><code>HMP</code> (28 parameters)</summary>
 
 *HMP deconvolution options.*
 
@@ -540,6 +540,13 @@ solutions applied.  `ddfacet-memory-plan` can choose `Parallel.NCPU`,
 | `HMP.SplineKnots` | `str` | no | — | nspline basis: where each band's knot goes in ln(nu): centre = the unweighted mean over the band's channels; weighted = the mean weighted by each channel's effective weight (imaging weights x flags x beam, summed over facets), i.e. where the band image is actually centred (DDFacet#122). (Default: centre) Choices: `centre`, `weighted` |
 | `HMP.SplineRefAlpha` | `float` | no | — | nspline basis: the fixed reference spectral index a0 the splines are multiplied by, (nu/nu0)^a0 (Default: -0.7) |
 | `HMP.SplinePenalty` | `float` | no | — | nspline basis: smoothness penalty lambda, lambda*P^T P added to the HMP normal matrix, P = second divided differences of the knot coefficients in ln(nu) within each spatial scale, scaled by the squared mean knot spacing (null space: power-law-like spectra (nu/nu0)^a0 (a+b*ln(nu/nu0))). lambda is relative to trace(BM^T W BM)/nFunc; 0 = interpolating spline; the default 1 is what real-data tests support (Default: 1.0) |
+| `HMP.IslandRefit` | `bool` | no | — | After each HMP minor cycle, re-solve jointly all the coefficients of the existing components of each mask island (fixed support, spline smoothness penalty, per-component sign constraint) against the island's whole response window and all bands, and update the residual to match (Default: False) |
+| `HMP.IslandRefitNIter` | `int` | no | — | IslandRefit: maximum solver (FISTA) iterations per island (Default: 300) |
+| `HMP.IslandRefitMinComp` | `int` | no | — | IslandRefit: skip islands with fewer component pixels than this (Default: 20) |
+| `HMP.IslandRefitMaxPix` | `int` | no | — | IslandRefit: skip islands whose response window exceeds this many pixels (Default: 250000) |
+| `HMP.IslandRefitNegShrink` | `bool` | no | — | IslandRefit: coefficients held to a negative sign may only shrink toward zero, never grow in magnitude (stops the refit absorbing noise into +/- neighbour pairs) (Default: False) |
+| `HMP.IslandRefitDamp` | `float` | no | — | IslandRefit: proximal penalty 0.5 mu sum\|c - c_old\|^2 pulling the refit toward the stored coefficients, mu = IslandRefitDamp times the mean diagonal of the data term (like the smoothness lambda); 0 = off (Default: 0.0) |
+| `HMP.IslandRefitFitMask` | `int` | no | — | IslandRefit: if > 0, fit the misfit only on the island's own mask pixels grown by this many pixels (binary dilation), instead of the whole response window; 0 = whole window (Default: 0) |
 | `HMP.FluxMeasure` | `str` | no | — | How HMP sets a component's sign and size: intrinsic = from the beam-corrected (intrinsic) band-weighted mean at the peak; apparent = from the apparent band-weighted mean at the peak, the quantity the minor-cycle peak search and divergence guard use (PI and NNLS, Python path only; the Rust NNLS fast path is bypassed) (Default: intrinsic) |
 
 </details>
