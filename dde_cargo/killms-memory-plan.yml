@@ -1242,8 +1242,8 @@ cabs:
             _MODEL_JSON = r'''{
               "schema": 2,
               "ddf_form": "E",
-              "source_note": "DDF: #78 refit 2026-12-18 on DDFacet v0.16.33, 72 points of the 62-row sweep (p1+p2+p5+p5b specs, frozen p63 fast + real sets, docker on schmalzburg, research/memplan-p7-runs.tsv), form E (finalize/target x X1a); x86 #63 points not used (October versions); P0/P0F/PS/PL/PLG carried over from v0.16.18 (section 13-15), not re-measured. Known gap: the NBand slope comes from fast-size rows only; J0040 corrected NBand 8 (19.7 GB) is under-predicted by ~21 %. kMS: phase 6 (2026-11-09/11), killms v3.15.15 (killMS#46): 10 frozen-set solves on spark (tools/memplan-runs-p6.tsv), the NGC 7541 TChunk 0.5/0.25 A/B and the NGC 7541 512-channel pipeline solve NPix 3773 on sparkB (NPix 3675 left out: its model is gone, so its facets with flux could not be recounted); geometry is each solve's own tessellation (parset + NodesFile + FacetCentres, memplan-kms-geom.py --kms), facets with flux by killMS's own test (a model pixel > 0 at a degrid band where the facet's spatial weight is non-zero; 12.6); XS held at the phase-5 value (no SSD data); XW (W-term kernels, memplan_lib.cf_bytes) held at 1",
-              "fitted": "2026-12-18",
+              "source_note": "DDF: #78 refit 2026-12-29, form E, configuration-weighted (repeats of a configuration count once), on 154 points: the 72 of the DDFacet v0.16.33 sweep (research/memplan-p7-runs.tsv) and 82 pipeline passes (research/memplan-pipeline-runs.tsv, the rows with DDFacet >= 0.16.33 and pass != fsc-source; mostly one observation, mergA_tim), section 17; x86 #63 points not used (October versions); P0/P0F/PS/PL/PLG carried over from v0.16.18 (section 13-15), not re-measured. Known gap: real-size NBand 8 is under-predicted (J0040 corrected NBand 8, 19.7 GB, measured/predicted 1.29); SSD modes and 512 channels have no pipeline rows. kMS: phase 6 (2026-11-09/11), killms v3.15.15 (killMS#46): 10 frozen-set solves on spark (tools/memplan-runs-p6.tsv), the NGC 7541 TChunk 0.5/0.25 A/B and the NGC 7541 512-channel pipeline solve NPix 3773 on sparkB (NPix 3675 left out: its model is gone, so its facets with flux could not be recounted); geometry is each solve's own tessellation (parset + NodesFile + FacetCentres, memplan-kms-geom.py --kms), facets with flux by killMS's own test (a model pixel > 0 at a degrid band where the facet's spatial weight is non-zero; 12.6); XS held at the phase-5 value (no SSD data); XW (W-term kernels, memplan_lib.cf_bytes) held at 1",
+              "fitted": "2026-12-29",
               "metric": "maxrss",
               "units": "GB = 1e9 B of peak max RSS of the DDF.py / kMS.py process",
               "generated_by": "tools/memplan-fit.py --write-model",
@@ -1260,6 +1260,10 @@ cabs:
                   {
                     "file": "research/memplan-p7-runs.tsv",
                     "sha256": "f32e677a8566cf93"
+                  },
+                  {
+                    "file": "research/memplan-pipeline-runs.tsv",
+                    "sha256": "b9ad14382ee73b69"
                   }
                 ],
                 "ddf_x86_roots": [],
@@ -1311,19 +1315,19 @@ cabs:
               },
               "ddf": {
                 "coefficients": {
-                  "a": 2.227989089941015,
-                  "X1a": 5.590083611637755,
-                  "X1b": 0.8293991025904166,
-                  "X3": 2.1105456238831164,
-                  "X4b": 200.95982322386365,
-                  "X4c": 76.15200667690726,
-                  "mode=SSD2": 4.175323650525419,
-                  "mode=SSD3": 4.891683014960117,
-                  "step=target": 0.17659721975893655,
-                  "step=finalize": 0.07107519880544058,
-                  "step=corrected": -0.4471433864069595,
-                  "SF": -4.057692797360655,
-                  "ST": 0.5658286017125496,
+                  "a": 2.64647855230572,
+                  "X1a": 5.46586232155809,
+                  "X1b": 0.8033450393304511,
+                  "X3": 3.0335252205574923,
+                  "X4b": 104.39599793266007,
+                  "X4c": 29.4013933912422,
+                  "mode=SSD2": 4.184743634015017,
+                  "mode=SSD3": 4.664607271763316,
+                  "step=target": -0.022064880013199104,
+                  "step=finalize": -0.39069655078293575,
+                  "step=corrected": -0.14649422972374732,
+                  "SF": -4.0268523963059755,
+                  "ST": 0.43656220890806346,
                   "P0": -0.6135809358465611,
                   "P0F": -2.535058077050265,
                   "PS": -2.89685950124458,
@@ -1350,7 +1354,7 @@ cabs:
                   "PL": "[Facets.PSFPass == separate] * sum over facets of NpixFacetPadded^2, times 16e-9 (same unit as X1a): the peak of the LATER major cycles, with NO model-grid grouping (Facets.DegridGroup 0, every flux facet's grid cached for the major cycle), relative to the joint first pass's peak.  With PSFPass separate the run's peak is the max of the first pass (PS) and the later cycles (PL, or PLG with grouping), so the planner adds the larger.  Hand-derived from legs B'/D/R, section 13; same PSFOversize caveat",
                   "PLG": "[Facets.PSFPass == separate and Facets.DegridGroup K > 0] * sum over facets of NpixFacetPadded^2, times 16e-9 (X1a unit): the later major cycles' peak WITHOUT the model-grid cache, relative to the joint first pass.  The cache with grouping is added on top, physically: min(2K, nfacets) * (NDegridBand * 8 B * sum(pad^2)/nfacets) (at most 2K grids alive, one mean-sized grid each), and the later-cycle peak is capped at PL (never above the ungrouped one).  Used only when the DDFacet in use has Facets.DegridGroup (DDFacet#148, after v0.16.16).  Hand-derived from legs G8/G16, section 13 / 14"
                 },
-                "npoints": 72,
+                "npoints": 154,
                 "underdetermined": false,
                 "dropped_terms": [
                   "P0",
